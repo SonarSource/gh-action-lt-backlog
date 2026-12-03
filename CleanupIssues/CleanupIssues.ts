@@ -74,7 +74,7 @@ export class CleanupIssues extends OctokitAction {
       const state = url.startsWith(prefix)
         ? await this.loadPRState(Number.parseInt(url.substring(prefix.length), 10))
         : PullRequestState.FromDifferentRepo;
-      this.log(`${url}: ${state}`);
+      this.log(`${url} ${state}`);
       result.push(state);
     }
     return result;

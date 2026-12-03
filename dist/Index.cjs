@@ -26255,7 +26255,7 @@ var CleanupIssues = class extends OctokitAction {
     for (const link of links) {
       const url = link.object.url.toLowerCase();
       const state = url.startsWith(prefix) ? await this.loadPRState(Number.parseInt(url.substring(prefix.length), 10)) : "From another repo" /* FromDifferentRepo */;
-      this.log(`${url}: ${state}`);
+      this.log(`${url} ${state}`);
       result.push(state);
     }
     return result;
