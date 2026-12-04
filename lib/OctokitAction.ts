@@ -249,6 +249,7 @@ export abstract class OctokitAction extends Action {
         if (this.isEngXpSquad) {
           await this.jira.addReviewer(issueId, userEmails);
         } else {
+          await this.assignAuthorWhenUnassigned(pr, issueId);
           await this.jira.assignIssueToEmail(issueId, userEmails);
         }
       }
@@ -270,6 +271,13 @@ export abstract class OctokitAction extends Action {
           await this.jira.assignIssueToAccount(issueId, teamReview.assigneeAccountId);
         }
       }
+    }
+  }
+
+  private async assignAuthorWhenUnassigned(pr: PullRequest, issueId: string): Promise<void> {
+    if (pr.user && !pr.isBot() && !(await this.jira.loadIssue(issueId))?.fields.assignee) {
+      this.log(`${issueId}: Assigning PR author ${pr.user.login} before the reviewer`);
+      await this.jira.assignIssueToEmail(issueId, await this.findEmails(pr.user.login));
     }
   }
 
