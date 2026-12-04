@@ -275,9 +275,12 @@ export abstract class OctokitAction extends Action {
   }
 
   private async assignAuthorWhenUnassigned(pr: PullRequest, issueId: string): Promise<void> {
-    if (pr.user && !pr.isBot() && !(await this.jira.loadIssue(issueId))?.fields.assignee) {
-      this.log(`${issueId}: Assigning PR author ${pr.user.login} before the reviewer`);
-      await this.jira.assignIssueToEmail(issueId, await this.findEmails(pr.user.login));
+    if (pr.user && !pr.isBot()) {
+      const issue = await this.jira.loadIssue(issueId);
+      if (issue && !issue.fields.assignee) {
+        this.log(`${issueId}: Assigning PR author ${pr.user.login} before the reviewer`);
+        await this.jira.assignIssueToEmail(issueId, await this.findEmails(pr.user.login));
+      }
     }
   }
 

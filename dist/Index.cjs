@@ -25603,9 +25603,12 @@ var OctokitAction = class extends Action {
     }
   }
   async assignAuthorWhenUnassigned(pr, issueId) {
-    if (pr.user && !pr.isBot() && !(await this.jira.loadIssue(issueId))?.fields.assignee) {
-      this.log(`${issueId}: Assigning PR author ${pr.user.login} before the reviewer`);
-      await this.jira.assignIssueToEmail(issueId, await this.findEmails(pr.user.login));
+    if (pr.user && !pr.isBot()) {
+      const issue2 = await this.jira.loadIssue(issueId);
+      if (issue2 && !issue2.fields.assignee) {
+        this.log(`${issueId}: Assigning PR author ${pr.user.login} before the reviewer`);
+        await this.jira.assignIssueToEmail(issueId, await this.findEmails(pr.user.login));
+      }
     }
   }
   async addJiraComponent(issueId, name, description = null) {
