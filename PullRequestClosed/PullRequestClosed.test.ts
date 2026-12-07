@@ -145,6 +145,19 @@ describe('PullRequestClosed', () => {
     ]);
   });
 
+  describe('skip-in-validation', () => {
+    it('merged PR is closed as done', async () => {
+      process.env['INPUT_SKIP-IN-VALIDATION'] = 'true';
+      await runAction('KEY-1111 Title', true);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.moveIssue('KEY-1111', 'Merge', null)",
+        "Invoked jira.moveIssue('KEY-1111', 'Close as Done', null)",
+        "Done",
+      ]);
+    });
+  });
+
   describe('fix-version', () => {
     it('empty value', async () => {
       process.env['INPUT_FIX-VERSION'] = '';

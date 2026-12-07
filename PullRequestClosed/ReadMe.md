@@ -36,6 +36,18 @@ Special value `autodetect-lowest` will use the lowest unreleased fix version for
 
 This parameter is optional.
 
+### `skip-in-validation`
+
+Set to `true` to execute the `Close as Done` transition after the `Merge` transition. It would typically move a ticket from `IN VALIDATION` to `DONE`.
+
+The value can be computed in the calling workflow, for example to skip validation only for pull requests with a specific label:
+
+```yaml
+skip-in-validation: ${{ contains(github.event.pull_request.labels.*.name, 'scheduled-remediation') }}
+```
+
+This parameter is optional. Default value is `false`.
+
 ## Outputs
 
 None

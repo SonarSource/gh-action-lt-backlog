@@ -25935,6 +25935,9 @@ var PullRequestClosed = class extends PullRequestAction {
   async processMerge(issueId) {
     await this.jira.moveIssue(issueId, "Merge");
     await this.addFixVersion(issueId);
+    if (this.inputBoolean("skip-in-validation")) {
+      await this.jira.moveIssue(issueId, "Close as Done");
+    }
   }
   async addFixVersion(issueId) {
     const fixVersion = this.inputString("fix-version").trim();

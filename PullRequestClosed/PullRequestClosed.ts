@@ -42,6 +42,9 @@ export class PullRequestClosed extends PullRequestAction {
   private async processMerge(issueId: string): Promise<void> {
     await this.jira.moveIssue(issueId, 'Merge');
     await this.addFixVersion(issueId);
+    if (this.inputBoolean('skip-in-validation')) {
+      await this.jira.moveIssue(issueId, 'Close as Done');
+    }
   }
 
   private async addFixVersion(issueId: string): Promise<void> {
