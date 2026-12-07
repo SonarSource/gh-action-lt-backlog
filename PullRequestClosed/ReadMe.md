@@ -36,11 +36,15 @@ Special value `autodetect-lowest` will use the lowest unreleased fix version for
 
 This parameter is optional.
 
-### `done-for-remediation-pr`
+### `skip-in-validation`
 
-Set to `true` to move Jira tickets of merged pull requests with the `scheduled-remediation` label (created by the Remediation agent) directly to `DONE` using the `Close as Done` transition, skipping `IN VALIDATION`. If the transition is not available, the regular `Merge` transition is used instead. `fix-version` is applied in both cases.
+Set to `true` to execute the `Close as Done` transition after the `Merge` transition (and fix version assignment) of a merged pull request. It would typically move a ticket from `IN VALIDATION` to `DONE`.
 
-Pull requests without the label, and pull requests closed without being merged, are processed as usual.
+The value can be computed in the calling workflow, for example to skip validation only for pull requests with a specific label:
+
+```yaml
+skip-in-validation: ${{ contains(github.event.pull_request.labels.*.name, 'scheduled-remediation') }}
+```
 
 This parameter is optional. Default value is `false`.
 
@@ -86,6 +90,6 @@ jobs:
           jira-user:    {{ fromJSON(steps.secrets.outputs.vault).JIRA_USER }}
           jira-token:   {{ fromJSON(steps.secrets.outputs.vault).JIRA_TOKEN }}
           fix-version:  autodetect-lowest   # Optional
-          done-for-remediation-pr: true     # Optional
+          skip-in-validation: ${{ contains(github.event.pull_request.labels.*.name, 'scheduled-remediation') }}   # Optional
 
 ```

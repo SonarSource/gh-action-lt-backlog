@@ -18,8 +18,8 @@ inputs:
     description: 'Jira fix version name assigned to issues without fix version set'
     required: false
     default: ''
-  done-for-remediation-pr:
-    description: 'Move Jira tickets of merged PRs with the "scheduled-remediation" label directly to Done'
+  skip-in-validation:
+    description: 'Move Jira tickets directly to Done after merging PR'
     required: false
     default: 'false'
 runs:
