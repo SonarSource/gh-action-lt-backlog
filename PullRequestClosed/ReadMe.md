@@ -38,7 +38,7 @@ This parameter is optional.
 
 ### `skip-in-validation`
 
-Set to `true` to execute the `Close as Done` transition after the `Merge` transition (and fix version assignment) of a merged pull request. It would typically move a ticket from `IN VALIDATION` to `DONE`.
+Set to `true` to execute the `Close as Done` transition after the `Merge` transition. It would typically move a ticket from `IN VALIDATION` to `DONE`.
 
 The value can be computed in the calling workflow, for example to skip validation only for pull requests with a specific label:
 
@@ -90,6 +90,5 @@ jobs:
           jira-user:    {{ fromJSON(steps.secrets.outputs.vault).JIRA_USER }}
           jira-token:   {{ fromJSON(steps.secrets.outputs.vault).JIRA_TOKEN }}
           fix-version:  autodetect-lowest   # Optional
-          skip-in-validation: ${{ contains(github.event.pull_request.labels.*.name, 'scheduled-remediation') }}   # Optional
 
 ```

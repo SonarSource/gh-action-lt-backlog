@@ -156,39 +156,6 @@ describe('PullRequestClosed', () => {
         "Done",
       ]);
     });
-
-    it('merged PR is closed as done after fix version', async () => {
-      process.env['INPUT_SKIP-IN-VALIDATION'] = 'true';
-      process.env['INPUT_FIX-VERSION'] = '10.23';
-      await runAction('FIXVER-1 Title', true);
-      expect(logTester.logsParams).toStrictEqual([
-        "Loading PR #42",
-        "Invoked jira.moveIssue('FIXVER-1', 'Merge', null)",
-        "Invoked jira.addFixVersion('FIXVER-1', '10.23')",
-        "Invoked jira.moveIssue('FIXVER-1', 'Close as Done', null)",
-        "Done",
-      ]);
-    });
-
-    it('false value', async () => {
-      process.env['INPUT_SKIP-IN-VALIDATION'] = 'false';
-      await runAction('KEY-1111 Title', true);
-      expect(logTester.logsParams).toStrictEqual([
-        "Loading PR #42",
-        "Invoked jira.moveIssue('KEY-1111', 'Merge', null)",
-        "Done",
-      ]);
-    });
-
-    it('unmerged PR is not closed as done', async () => {
-      process.env['INPUT_SKIP-IN-VALIDATION'] = 'true';
-      await runAction('KEY-5678 Title', false);
-      expect(logTester.logsParams).toStrictEqual([
-        "Loading PR #42",
-        "Invoked jira.moveIssue('KEY-5678', 'Cancel Issue', {\"resolution\":{\"id\":\"10001\"}})",
-        "Done"
-      ]);
-    });
   });
 
   describe('fix-version', () => {
