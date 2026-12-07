@@ -36,6 +36,14 @@ Special value `autodetect-lowest` will use the lowest unreleased fix version for
 
 This parameter is optional.
 
+### `done-for-remediation-pr`
+
+Set to `true` to move Jira tickets of merged pull requests with the `scheduled-remediation` label (created by the Remediation agent) directly to `DONE` using the `Close as Done` transition, skipping `IN VALIDATION`. If the transition is not available, the regular `Merge` transition is used instead. `fix-version` is applied in both cases.
+
+Pull requests without the label, and pull requests closed without being merged, are processed as usual.
+
+This parameter is optional. Default value is `false`.
+
 ## Outputs
 
 None
@@ -78,5 +86,6 @@ jobs:
           jira-user:    {{ fromJSON(steps.secrets.outputs.vault).JIRA_USER }}
           jira-token:   {{ fromJSON(steps.secrets.outputs.vault).JIRA_TOKEN }}
           fix-version:  autodetect-lowest   # Optional
+          done-for-remediation-pr: true     # Optional
 
 ```

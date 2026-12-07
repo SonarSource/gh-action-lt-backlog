@@ -25927,7 +25927,11 @@ var PullRequestClosed = class extends PullRequestAction {
         this.log(`Skipping issue resolution for non-Bot PR`);
       }
     } else if (this.payload.pull_request?.merged) {
-      await this.processMerge(issueId);
+      if (this.inputBoolean("done-for-remediation-pr") && this.isRemediationPr(pr)) {
+        await this.processRemediationMerge(issueId);
+      } else {
+        await this.processMerge(issueId);
+      }
     } else {
       await this.processClose(issueId);
     }
@@ -25935,6 +25939,19 @@ var PullRequestClosed = class extends PullRequestAction {
   async processMerge(issueId) {
     await this.jira.moveIssue(issueId, "Merge");
     await this.addFixVersion(issueId);
+  }
+  async processRemediationMerge(issueId) {
+    const transition = await this.jira.findTransition(issueId, "Close as Done");
+    if (transition) {
+      await this.jira.transitionIssue(issueId, transition);
+      await this.addFixVersion(issueId);
+    } else {
+      this.log(`${issueId}: Could not find the transition 'Close as Done', using 'Merge' instead`);
+      await this.processMerge(issueId);
+    }
+  }
+  isRemediationPr(pr) {
+    return pr.labels.some((x) => x.name === "scheduled-remediation");
   }
   async addFixVersion(issueId) {
     const fixVersion = this.inputString("fix-version").trim();

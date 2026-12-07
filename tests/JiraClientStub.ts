@@ -86,6 +86,8 @@ export const jiraClientStub = {
   async findTransition(issueId: string, transitionName: string): Promise<{ id: string, name: string } | null> {
     if(transitionName==='Merge') {
       return { id: '10002', name: transitionName };
+    } else if (transitionName === 'Close as Done') {
+      return issueId === 'NODONE-1' ? null : { id: '10003', name: transitionName };
     } else {
       throw new Error(`Scaffolding did not expect transition name ${transitionName}`);
     }

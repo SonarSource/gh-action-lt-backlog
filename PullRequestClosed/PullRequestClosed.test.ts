@@ -25,11 +25,16 @@ import { jiraClientStub } from '../tests/JiraClientStub.js';
 import { createOctokitRestStub } from '../tests/OctokitRestStub.js';
 import { OctokitActionStub } from '../tests/OctokitActionStub.js';
 
-async function runAction(title: string, merged: boolean, user: string = 'test-user') {
+async function runAction(title: string, merged: boolean, user: string = 'test-user', labels: string[] = []) {
   process.env['INPUT_JIRA-PROJECT'] = 'KEY';
   const action = new PullRequestClosed() as PullRequestClosed & OctokitActionStub;
   action.jira = jiraClientStub;
   action.rest = createOctokitRestStub(title, null, user);
+  const pullsGet = action.rest.pulls.get;
+  (action as any).rest.pulls.get = async function (params: any) {
+    const response: any = await pullsGet(params);
+    return { data: { ...response.data, labels: labels.map(name => ({ name })) } };
+  };
   action.payload.pull_request = {
     ...(await action.rest.pulls.get({ pull_number: 42 } as any)).data,
     created_at: '2024-12-24T11:00:00Z',
@@ -143,6 +148,70 @@ describe('PullRequestClosed', () => {
       "Invoked jira.moveIssue('KEY-1111', 'Merge', null)",
       "Done",
     ]);
+  });
+
+  describe('done-for-remediation-pr', () => {
+    it('remediation PR is closed as done', async () => {
+      process.env['INPUT_DONE-FOR-REMEDIATION-PR'] = 'true';
+      await runAction('KEY-1111 Title', true, 'test-user', ['scheduled-remediation']);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.transitionIssue('KEY-1111', {\"id\":\"10003\",\"name\":\"Close as Done\"}, null)",
+        "Done",
+      ]);
+    });
+
+    it('remediation PR is closed as done with fix version', async () => {
+      process.env['INPUT_DONE-FOR-REMEDIATION-PR'] = 'true';
+      process.env['INPUT_FIX-VERSION'] = '10.23';
+      await runAction('FIXVER-1 Title', true, 'test-user', ['other', 'scheduled-remediation']);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.transitionIssue('FIXVER-1', {\"id\":\"10003\",\"name\":\"Close as Done\"}, null)",
+        "Invoked jira.addFixVersion('FIXVER-1', '10.23')",
+        "Done",
+      ]);
+    });
+
+    it('remediation PR falls back to Merge when Close as Done is not available', async () => {
+      process.env['INPUT_DONE-FOR-REMEDIATION-PR'] = 'true';
+      await runAction('NODONE-1 Title', true, 'test-user', ['scheduled-remediation']);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "NODONE-1: Could not find the transition 'Close as Done', using 'Merge' instead",
+        "Invoked jira.moveIssue('NODONE-1', 'Merge', null)",
+        "Done",
+      ]);
+    });
+
+    it('PR without remediation label is merged', async () => {
+      process.env['INPUT_DONE-FOR-REMEDIATION-PR'] = 'true';
+      await runAction('KEY-1111 Title', true, 'test-user', ['other']);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.moveIssue('KEY-1111', 'Merge', null)",
+        "Done",
+      ]);
+    });
+
+    it('remediation PR is merged when flag is not set', async () => {
+      await runAction('KEY-1111 Title', true, 'test-user', ['scheduled-remediation']);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.moveIssue('KEY-1111', 'Merge', null)",
+        "Done",
+      ]);
+    });
+
+    it('unmerged remediation PR is not closed as done', async () => {
+      process.env['INPUT_DONE-FOR-REMEDIATION-PR'] = 'true';
+      await runAction('KEY-5678 Title', false, 'test-user', ['scheduled-remediation']);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.moveIssue('KEY-5678', 'Cancel Issue', {\"resolution\":{\"id\":\"10001\"}})",
+        "Done"
+      ]);
+    });
   });
 
   describe('fix-version', () => {
