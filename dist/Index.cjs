@@ -25045,9 +25045,6 @@ var NextIndex = class {
     this.token = this.minToken(text.indexOf("http://", index));
     this.token = this.minToken(text.indexOf("https://", index));
     this.link = text.indexOf("[", index);
-    if (this.token === index) {
-      throw new Error("This should be called only when current token starts with text.");
-    }
   }
   minToken(candidate) {
     return this.token < 0 || candidate >= 0 && candidate < this.token ? candidate : this.token;

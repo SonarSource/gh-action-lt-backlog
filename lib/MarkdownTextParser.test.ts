@@ -119,6 +119,25 @@ describe('MarkdownTextParser', () => {
     expect(parser.readBlock()).toBeNull();
   });
 
+  it('handles a non-link bracket immediately before inline code', () => {
+    const parser = new MarkdownTextParser('[`code`]');
+    expect(parser.readBlock()).toEqual({ type: 'text', text: '[' });
+    expect(parser.readBlock()).toEqual({ type: 'code', text: 'code' });
+    expect(parser.readBlock()).toEqual({ type: 'text', text: ']' });
+    expect(parser.readBlock()).toBeNull();
+  });
+
+  it.each([
+    'http://example.com', 
+    'https://example.com'
+  ])('handles a non-link bracket immediately before %s', href => {
+      const parser = new MarkdownTextParser(`[${href}`);
+      expect(parser.readBlock()).toEqual({ type: 'text', text: '[' });
+      expect(parser.readBlock()).toEqual({ type: 'link', text: href, href });
+      expect(parser.readBlock()).toBeNull();
+    },
+  );
+
   it('handles empty string', () => {
     const parser = new MarkdownTextParser('');
     expect(parser.readBlock()).toBeNull();
