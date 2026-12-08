@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-branch:
+        description: Release branch
+        required: true
+        default: v2
+        type: string
+
+jobs:
+  release:
+    runs-on: sonar-xs
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Validate release branch
+        env:
+          RELEASE_BRANCH: ${{ inputs.release-branch }}
+        run: git check-ref-format "refs/heads/$RELEASE_BRANCH"
+
+      - id: secrets
+        uses: SonarSource/vault-action-wrapper@20728776e291b4027acb3618091a31fa15c61a30 # v3
+        with:
+          secrets: |
+            development/github/token/{REPO_OWNER_NAME_DASH}-release-branch token | RELEASE_TOKEN;
+
+      - name: Checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          token: ${{ fromJSON(steps.secrets.outputs.vault).RELEASE_TOKEN }}
+
+      - name: Push release branch
+        env:
+          RELEASE_BRANCH: ${{ inputs.release-branch }}
+        run: git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
