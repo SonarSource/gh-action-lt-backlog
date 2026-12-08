@@ -112,9 +112,6 @@ class NextIndex {
     this.token = this.minToken(text.indexOf('http://', index));
     this.token = this.minToken(text.indexOf('https://', index));
     this.link = text.indexOf('[', index); // Might, or might not be a link
-    if (this.token === index) {
-      throw new Error('This should be called only when current token starts with text.');
-    }
   }
 
   private minToken(candidate: number): number {
