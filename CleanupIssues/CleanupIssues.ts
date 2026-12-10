@@ -34,14 +34,16 @@ export class CleanupIssues extends OctokitAction {
   protected async execute(): Promise<void> {
     const project = this.inputString('jira-project');
     // GHA-484: Ignore issues that were previously merged (and possibly reverted), and moved back to backlog or progress for second attempts.
-    const issues = await this.jira.findIssues(`project=${JSON.stringify(project)} AND statusCategory!=Done AND status WAS NOT IN ("In Validation", Done, Canceled) AND creator="${JIRA_TECH_USER_GITHUB_ACCOUNT_ID}" ORDER BY created ASC`); // Only first page of results
+    const issues = await this.jira.findIssues(
+      `project=${JSON.stringify(project)} AND statusCategory!=Done AND status WAS NOT IN ("In Validation", Done, Canceled) AND creator="${JIRA_TECH_USER_GITHUB_ACCOUNT_ID}" ORDER BY created ASC`,
+    ); // Only first page of results
     this.log(`Found ${issues.length} issue(s) to check`);
     let canceled = 0;
     let done = 0;
     for (const issue of issues) {
       const prs = await this.loadPRs(issue.key);
-      if(!prs){
-        this.log(`${issue.key}: Remote links could not be loaded, skipping`);
+      if (!prs) {
+        this.log(`${issue.key}: Pull request states unavailable, skipping`);
       } else if (this.isEmpty(issue.key, prs) || prs.every(x => x === PullRequestState.Closed)) {
         await this.jira.moveIssue(issue.key, 'Cancel Issue', { resolution: { id: Resolution.WONT_DO } });
         canceled += 1;
@@ -53,6 +55,25 @@ export class CleanupIssues extends OctokitAction {
     this.log(`Checked ${issues.length} issue(s): ${canceled} Canceled, ${done} marked as Done`);
   }
 
+  private async skipReleaseLinkedIssue(issueId: string): Promise<boolean> {
+    const issue = await this.jira.loadIssue(issueId);
+    const links = issue?.fields?.issuelinks;
+    if (!Array.isArray(links)) {
+      this.log(`${issueId}: Issue links could not be loaded, skipping`);
+      return true;
+    }
+    if (
+      links.some(
+        link =>
+          link.inwardIssue?.key.startsWith('REL-') || link.outwardIssue?.key.startsWith('REL-'),
+      )
+    ) {
+      this.log(`${issueId}: Linked release ticket, skipping`);
+      return true;
+    }
+    return false;
+  }
+
   private isEmpty(issueId: string, prs: PullRequestState[]): boolean {
     if (prs.length === 0) {
       this.log(`${issueId}: No pull request is linked, closing`);
@@ -62,7 +83,11 @@ export class CleanupIssues extends OctokitAction {
     }
   }
 
-  private async loadPRs(issueId: string): Promise<PullRequestState[] | null> { // null when remote links could not be loaded
+  private async loadPRs(issueId: string): Promise<PullRequestState[] | null> {
+    // null when cleanup must be skipped
+    if (await this.skipReleaseLinkedIssue(issueId)) {
+      return null;
+    }
     const links = await this.jira.loadIssueRemoteLinks(issueId);
     if (links === null) {
       return null;
@@ -86,7 +111,7 @@ export class CleanupIssues extends OctokitAction {
       return PullRequestState.Unknown;
     } else if (pr.merged) {
       return PullRequestState.Merged;
-    } else if (pr.state === 'closed'){
+    } else if (pr.state === 'closed') {
       return PullRequestState.Closed;
     } else {
       return PullRequestState.Open;
