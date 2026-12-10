@@ -20,7 +20,7 @@
 
 import { OctokitAction } from '../lib/OctokitAction.js';
 import { JIRA_TECH_USER_GITHUB_ACCOUNT_ID } from '../lib/Constants.js';
-import { Resolution } from '../lib/JiraClient.js';
+import { Resolution, type Issue } from '../lib/JiraClient.js';
 
 enum PullRequestState {
   Unknown = 'Unknown',
@@ -56,7 +56,13 @@ export class CleanupIssues extends OctokitAction {
   }
 
   private async skipReleaseLinkedIssue(issueId: string): Promise<boolean> {
-    const issue = await this.jira.loadIssue(issueId);
+    let issue: Issue;
+    try {
+      issue = await this.jira.loadIssue(issueId);
+    } catch {
+      this.log(`${issueId}: Issue links could not be loaded, skipping`);
+      return true;
+    }
     const links = issue?.fields?.issuelinks;
     if (!Array.isArray(links)) {
       this.log(`${issueId}: Issue links could not be loaded, skipping`);

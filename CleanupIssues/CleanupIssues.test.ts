@@ -28,18 +28,24 @@ import type { Issue } from '../lib/JiraClient.js';
 import { jiraClientStub } from '../tests/JiraClientStub.js';
 
 async function runAction(
-  issueId: string,
+  issueId: string | string[],
   links: Issue['fields']['issuelinks'] | null | 'missing' = [],
 ): Promise<void> {
   const action = new CleanupIssues() as unknown as OctokitActionStub & { run(): Promise<void> };
   action.jira = Object.assign(Object.create(jiraClientStub), {
-    async loadIssue() {
+    async loadIssue(key: string) {
+      if (key === 'READERROR-1') {
+        throw new Error('Issue read failed');
+      }
       return links === null ? null : { fields: links === 'missing' ? {} : { issuelinks: links } };
     },
   });
   action.jira.findIssues = async (query: string) => {
     console.log(`Invoked jira.findIssues(...), returning ${issueId}`);
-    return [{ key: issueId, fields: { summary: `Summary of ${issueId}` } }];
+    return (Array.isArray(issueId) ? issueId : [issueId]).map(key => ({
+      key,
+      fields: { summary: `Summary of ${key}` },
+    }));
   };
   action.rest = {
     pulls: {
@@ -134,6 +140,17 @@ describe('CleanupIssues', () => {
       expect(logTester.logsParams).toContain('Checked 1 issue(s): 0 Canceled, 0 marked as Done');
     },
   );
+
+  it('Continues with later candidates after a rejected issue read', async () => {
+    await runAction(['READERROR-1', 'EMPTY-1']);
+    expect(logTester.logsParams).toContain(
+      'READERROR-1: Issue links could not be loaded, skipping',
+    );
+    expect(logTester.logsParams).not.toEqual(
+      expect.arrayContaining([expect.stringContaining("jira.moveIssue('READERROR-1'")]),
+    );
+    expect(logTester.logsParams).toContain('Checked 2 issue(s): 1 Canceled, 0 marked as Done');
+  });
 
   it('Only closed PRs', async () => {
     await runAction('CLOSEDCLOSED-1');

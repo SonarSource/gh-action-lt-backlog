@@ -26240,7 +26240,13 @@ var CleanupIssues = class extends OctokitAction {
     this.log(`Checked ${issues.length} issue(s): ${canceled} Canceled, ${done} marked as Done`);
   }
   async skipReleaseLinkedIssue(issueId) {
-    const issue2 = await this.jira.loadIssue(issueId);
+    let issue2;
+    try {
+      issue2 = await this.jira.loadIssue(issueId);
+    } catch {
+      this.log(`${issueId}: Issue links could not be loaded, skipping`);
+      return true;
+    }
     const links = issue2?.fields?.issuelinks;
     if (!Array.isArray(links)) {
       this.log(`${issueId}: Issue links could not be loaded, skipping`);
