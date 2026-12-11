@@ -24522,20 +24522,17 @@ function addPullRequestExtensions(pr) {
 var GitHubTeamSlugs = {
   PlatformCloudEngineering: "platform-cloud-engineering-squad",
   PlatformCloudProductionEngineering: "platform-cloud-production-engineering-squad",
-  PlatformEngXp: "platform-eng-xp-squad",
-  PlatformFrontEndEngineering: "platform-front-end-eng-squad"
+  PlatformEngXp: "platform-eng-xp-squad"
 };
 var JiraTeams = {
   EngineeringExperience: { id: "eb40f25e-3596-4541-b661-cf83e7bc4fa6", name: "Engineering Experience Squad" },
   CloudEngineering: { id: "772ea1dc-3574-42bc-a378-7a898d910ebd", name: "Cloud Engineering" },
-  CloudProductionEngineering: { id: "6f2e744b-9f09-4c3a-852e-e2f138d1c14f", name: "Cloud Production Engineering" },
-  FrontEndEngineering: { id: "53da4327-9401-498d-ae38-28dcb1e347a1", name: "Front-End Engineering" }
+  CloudProductionEngineering: { id: "6f2e744b-9f09-4c3a-852e-e2f138d1c14f", name: "Cloud Production Engineering" }
 };
 var RootlyScheduleIds = {
   PlatformCloudEngineeringTriager: "c461f921-6c62-4039-8c5e-59500682ccb0",
   PlatformCloudProductionEngineeringTriager: "c461f921-6c62-4039-8c5e-59500682ccb0",
-  PlatformEngXpTriager: "340d3bc8-9b6c-43fc-856a-e44bec97ebc8",
-  PlatformFrontEndEngineeringTriager: "2091132b-a81b-4c6c-80ea-8d4ea74227af"
+  PlatformEngXpTriager: "340d3bc8-9b6c-43fc-856a-e44bec97ebc8"
 };
 var TeamConfigurationData = [
   { name: "ABD Squad", boardId: 1638 },
@@ -24557,7 +24554,7 @@ var TeamConfigurationData = [
   { name: "DevOps Platform Experience Squad", boardId: 1438 },
   { name: "DTL Taint", boardId: 4146 },
   { name: JiraTeams.EngineeringExperience.name, boardId: 1551 },
-  { name: JiraTeams.FrontEndEngineering.name, boardId: 1444 },
+  { name: "Front-End Engineering", boardId: 1444 },
   { name: "Identity Squad", boardId: 1448 },
   { name: "Language Expansion", boardId: 1770 },
   { name: "Organization & Reporting Squad", boardId: 1555 },
@@ -26008,13 +26005,6 @@ var TeamReviewData = class _TeamReviewData {
         jiraTeam: JiraTeams.CloudProductionEngineering,
         rootlyScheduleId: RootlyScheduleIds.PlatformCloudProductionEngineeringTriager,
         ignoredGitHubTeamSlugs: [GitHubTeamSlugs.PlatformCloudEngineering, GitHubTeamSlugs.PlatformCloudProductionEngineering]
-      };
-    } else if (requested_team?.slug === GitHubTeamSlugs.PlatformFrontEndEngineering) {
-      return {
-        createReviewTicket,
-        jiraTeam: JiraTeams.FrontEndEngineering,
-        rootlyScheduleId: RootlyScheduleIds.PlatformFrontEndEngineeringTriager,
-        ignoredGitHubTeamSlugs: [GitHubTeamSlugs.PlatformFrontEndEngineering]
       };
     } else if (requested_team?.slug === GitHubTeamSlugs.PlatformEngXp) {
       const rootlyScheduleId = issueId.startsWith("PREQ-") && await this.canReplaceAssignee(action, issueId) ? RootlyScheduleIds.PlatformEngXpTriager : null;
