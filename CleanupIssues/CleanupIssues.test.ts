@@ -27,10 +27,11 @@ import * as github from '@actions/github';
 import type { Issue } from '../lib/JiraClient.js';
 import { jiraClientStub } from '../tests/JiraClientStub.js';
 
-async function runAction(issueId: string | string[], links: Issue['fields']['issuelinks'] | null | 'missing' = []): Promise<void> {
+async function runAction(issueId: string | string[], links: Issue['fields']['issuelinks'] | null | 'missing' = [], onLoad: (key: string) => void = () => {}): Promise<void> {
   const action = new CleanupIssues() as unknown as OctokitActionStub & { run(): Promise<void> };
   action.jira = Object.assign(Object.create(jiraClientStub), {
     async loadIssue(key: string) {
+      onLoad(key);
       if (key === 'NULL-1') {
         return null;
       }
@@ -135,6 +136,17 @@ describe('CleanupIssues', () => {
     await runAction(['NULL-1', 'EMPTY-1']);
     expect(logTester.logsParams).toContain('NULL-1: Issue could not be loaded, skipping');
     expect(logTester.logsParams).toContain('Checked 2 issue(s): 1 Canceled, 0 marked as Done');
+  });
+
+  it('Loads the next issue only after processing the previous issue', async () => {
+    let firstIssueProcessed = false;
+    await runAction(['EMPTY-1', 'CLOSEDCLOSED-1'], [], key => {
+      if (key === 'CLOSEDCLOSED-1') {
+        firstIssueProcessed = logTester.logsParams.some(x => String(x) === "Invoked jira.moveIssue('EMPTY-1', 'Cancel Issue', {\"resolution\":{\"id\":\"10001\"}})");
+      }
+    });
+    expect(firstIssueProcessed).toBe(true);
+    expect(logTester.logsParams).toContain('Checked 2 issue(s): 2 Canceled, 0 marked as Done');
   });
 
   it('Only closed PRs', async () => {

@@ -38,9 +38,9 @@ export class CleanupIssues extends OctokitAction {
     this.log(`Found ${issues.length} issue(s) to check`);
     let canceled = 0;
     let done = 0;
-    const loadedIssues = await Promise.all(issues.map(x => this.jira.loadIssue(x.key)));
-    for (const [index, issue] of issues.entries()) {
-      if (this.skipReleaseLinkedIssue(issue.key, loadedIssues[index])) {
+    for (const issue of issues) {
+      const loaded = await this.jira.loadIssue(issue.key);
+      if (this.skipReleaseLinkedIssue(issue.key, loaded)) {
         continue;
       }
       const prs = await this.loadPRs(issue.key);
