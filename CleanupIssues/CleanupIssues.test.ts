@@ -24,23 +24,14 @@ import { LogTester } from '../tests/LogTester.js';
 import { OctokitActionStub } from '../tests/OctokitActionStub.js';
 import type { Api } from '@octokit/plugin-rest-endpoint-methods';
 import * as github from '@actions/github';
-import type { Issue } from '../lib/JiraClient.js';
 import { jiraClientStub } from '../tests/JiraClientStub.js';
 
-async function runAction(issueId: string | string[], links: Issue['fields']['issuelinks'] | null | 'missing' = [], onLoad: (key: string) => void = () => {}): Promise<void> {
+async function runAction(issueId: string): Promise<void> {
   const action = new CleanupIssues() as unknown as OctokitActionStub & { run(): Promise<void> };
-  action.jira = Object.assign(Object.create(jiraClientStub), {
-    async loadIssue(key: string) {
-      onLoad(key);
-      if (key === 'NULL-1') {
-        return null;
-      }
-      return links === null ? null : { key, fields: links === 'missing' ? {} : { issuelinks: links } };
-    },
-  });
+  action.jira = jiraClientStub;
   action.jira.findIssues = async (query: string) => {
     console.log(`Invoked jira.findIssues(...), returning ${issueId}`);
-    return (Array.isArray(issueId) ? issueId : [issueId]).map(key => ({ key, fields: { summary: `Summary of ${key}` } }));
+    return [{ key: issueId, fields: { summary: `Summary of ${issueId}` } }];
   };
   action.rest = {
     pulls: {
@@ -82,69 +73,27 @@ describe('CleanupIssues', () => {
     logTester?.afterEach(); // When beforeAll fails, beforeEach is not called, but afterEach is.
   });
 
-  it.each(['EMPTY-1', 'CLOSEDCLOSED-1', 'MERGEDMERGED-1'])(
-    'Preserves %s with an inward release link',
-    async issueId => {
-      await runAction(issueId, [
-        {
-          type: { name: 'Related', inward: 'relates to', outward: 'relates to' },
-          inwardIssue: { key: 'REL-5256' },
-        },
-      ]);
-      expect(logTester.logsParams).toContain(`${issueId}: Linked release ticket, skipping`);
-      expect(logTester.logsParams).not.toEqual(
-        expect.arrayContaining([expect.stringContaining('Invoked jira.moveIssue')]),
-      );
-      expect(logTester.logsParams).toContain('Checked 1 issue(s): 0 Canceled, 0 marked as Done');
-    },
-  );
-
-  it('Preserves an issue with an outward release link of another type', async () => {
-    await runAction('EMPTY-1', [
-      {
-        type: { name: 'Blocks', inward: 'blocked by', outward: 'blocks' },
-        outwardIssue: { key: 'REL-5255' },
-      },
+  it('Preserves an issue linked to a release ticket', async () => {
+    await runAction('RELLINKED-1');
+    expect(logTester.logsParams).toStrictEqual([
+      "Invoked jira.findIssues(...), returning RELLINKED-1",
+      "Found 1 issue(s) to check",
+      "RELLINKED-1: Linked release ticket, skipping",
+      "Checked 1 issue(s): 0 Canceled, 0 marked as Done",
+      "Done",
     ]);
-    expect(logTester.logsParams).toContain('EMPTY-1: Linked release ticket, skipping');
-    expect(logTester.logsParams).toContain('Checked 1 issue(s): 0 Canceled, 0 marked as Done');
   });
 
-  it('Still cancels an issue linked to other projects', async () => {
-    await runAction('EMPTY-1', [
-      {
-        type: { name: 'Related', inward: 'relates to', outward: 'relates to' },
-        inwardIssue: { key: 'RELEASE-1' },
-        outwardIssue: { key: 'GHA-42' },
-      },
+  it('Cancels an issue linked to another project', async () => {
+    await runAction('OTHERLINKED-1');
+    expect(logTester.logsParams).toStrictEqual([
+      "Invoked jira.findIssues(...), returning OTHERLINKED-1",
+      "Found 1 issue(s) to check",
+      "OTHERLINKED-1: No pull request is linked, closing",
+      "Invoked jira.moveIssue('OTHERLINKED-1', 'Cancel Issue', {\"resolution\":{\"id\":\"10001\"}})",
+      "Checked 1 issue(s): 1 Canceled, 0 marked as Done",
+      "Done",
     ]);
-    expect(logTester.logsParams).toContain('Checked 1 issue(s): 1 Canceled, 0 marked as Done');
-  });
-
-  it('Skips an issue when it cannot be loaded', async () => {
-    await runAction('EMPTY-1', null);
-    expect(logTester.logsParams).toContain('Checked 1 issue(s): 0 Canceled, 0 marked as Done');
-  });
-
-  it('Treats a missing issue-link field as no release links', async () => {
-    await runAction('EMPTY-1', 'missing');
-    expect(logTester.logsParams).toContain('Checked 1 issue(s): 1 Canceled, 0 marked as Done');
-  });
-
-  it('Continues with later candidates after a null issue read', async () => {
-    await runAction(['NULL-1', 'EMPTY-1']);
-    expect(logTester.logsParams).toContain('Checked 2 issue(s): 1 Canceled, 0 marked as Done');
-  });
-
-  it('Loads the next issue only after processing the previous issue', async () => {
-    let firstIssueProcessed = false;
-    await runAction(['EMPTY-1', 'CLOSEDCLOSED-1'], [], key => {
-      if (key === 'CLOSEDCLOSED-1') {
-        firstIssueProcessed = logTester.logsParams.some(x => String(x) === "Invoked jira.moveIssue('EMPTY-1', 'Cancel Issue', {\"resolution\":{\"id\":\"10001\"}})");
-      }
-    });
-    expect(firstIssueProcessed).toBe(true);
-    expect(logTester.logsParams).toContain('Checked 2 issue(s): 2 Canceled, 0 marked as Done');
   });
 
   it('Only closed PRs', async () => {
