@@ -32,6 +32,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: master
+          fetch-depth: 0 # Full history is needed for git to verify that the push is a fast-forward
           token: ${{ fromJSON(steps.secrets.outputs.vault).RELEASE_TOKEN }}
 
       - name: Push release branch
