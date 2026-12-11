@@ -35,7 +35,7 @@ async function runAction(issueId: string | string[], links: Issue['fields']['iss
       if (key === 'NULL-1') {
         return null;
       }
-      return links === null ? null : { fields: links === 'missing' ? {} : { issuelinks: links } };
+      return links === null ? null : { key, fields: links === 'missing' ? {} : { issuelinks: links } };
     },
   });
   action.jira.findIssues = async (query: string) => {
@@ -123,7 +123,6 @@ describe('CleanupIssues', () => {
 
   it('Skips an issue when it cannot be loaded', async () => {
     await runAction('EMPTY-1', null);
-    expect(logTester.logsParams).toContain('EMPTY-1: Issue could not be loaded, skipping');
     expect(logTester.logsParams).toContain('Checked 1 issue(s): 0 Canceled, 0 marked as Done');
   });
 
@@ -134,7 +133,6 @@ describe('CleanupIssues', () => {
 
   it('Continues with later candidates after a null issue read', async () => {
     await runAction(['NULL-1', 'EMPTY-1']);
-    expect(logTester.logsParams).toContain('NULL-1: Issue could not be loaded, skipping');
     expect(logTester.logsParams).toContain('Checked 2 issue(s): 1 Canceled, 0 marked as Done');
   });
 

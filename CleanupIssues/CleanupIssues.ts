@@ -39,8 +39,7 @@ export class CleanupIssues extends OctokitAction {
     let canceled = 0;
     let done = 0;
     for (const issue of issues) {
-      const loaded = await this.jira.loadIssue(issue.key);
-      if (this.skipReleaseLinkedIssue(issue.key, loaded)) {
+      if (this.skipReleaseLinkedIssue(await this.jira.loadIssue(issue.key))) {
         continue;
       }
       const prs = await this.loadPRs(issue.key);
@@ -57,16 +56,13 @@ export class CleanupIssues extends OctokitAction {
     this.log(`Checked ${issues.length} issue(s): ${canceled} Canceled, ${done} marked as Done`);
   }
 
-  private skipReleaseLinkedIssue(issueId: string, issue: Issue | null): boolean {
-    if (!issue) {
-      this.log(`${issueId}: Issue could not be loaded, skipping`);
+  private skipReleaseLinkedIssue(issue: Issue | null): boolean {
+    if (issue?.fields.issuelinks?.some(x => x.inwardIssue?.key.startsWith('REL-') || x.outwardIssue?.key.startsWith('REL-'))) {
+      this.log(`${issue.key}: Linked release ticket, skipping`);
       return true;
+    } else {
+      return !issue;
     }
-    if (issue.fields.issuelinks?.some(x => x.inwardIssue?.key.startsWith('REL-') || x.outwardIssue?.key.startsWith('REL-'))) {
-      this.log(`${issueId}: Linked release ticket, skipping`);
-      return true;
-    }
-    return false;
   }
 
   private isEmpty(issueId: string, prs: PullRequestState[]): boolean {
