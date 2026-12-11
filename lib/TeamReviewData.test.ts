@@ -154,12 +154,6 @@ describe('TeamReviewData', () => {
         .toEqual({ createReviewTicket: true, senderAccountId: '1234-account', assigneeAccountId: 'cloud-engineering-triager', jiraTeam: JiraTeams.CloudProductionEngineering, gitHubTeam });
     });
 
-    it('platform-front-end-eng-squad', async () => {
-      const gitHubTeam = createSimpleTeam('platform-front-end-eng-squad');
-      expect(await TeamReviewData.create(createAction('some-login', '1234-account'), normalPR, 'SC-1234', gitHubTeam))
-        .toEqual({ createReviewTicket: true, senderAccountId: '1234-account', assigneeAccountId: 'front-end-engineering-triager', jiraTeam: JiraTeams.FrontEndEngineering, gitHubTeam });
-    });
-
     it('eng-xp-squad PREQ with human assignee', async () => {
       const gitHubTeam = createSimpleTeam('platform-eng-xp-squad');
       expect(await TeamReviewData.create(createAction('some-login', '1234-account'), normalPR, 'PREQ-4242', gitHubTeam))
@@ -198,8 +192,7 @@ describe('TeamReviewData', () => {
 
     it.each([
       'platform-cloud-engineering-squad',
-      'platform-cloud-production-engineering-squad',
-      'platform-front-end-eng-squad',
+      'platform-cloud-production-engineering-squad'
     ])('bot PRs do not create review PRs', async (team) => {
       const result = await TeamReviewData.create(createAction('any-bot[bot]', null), createPullRequest('Bot PR'), 'SC-1234', createSimpleTeam(team));
       expect(result).not.toBeNull();

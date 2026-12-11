@@ -72,13 +72,6 @@ export class TeamReviewData {
         rootlyScheduleId: RootlyScheduleIds.PlatformCloudProductionEngineeringTriager,
         ignoredGitHubTeamSlugs: [GitHubTeamSlugs.PlatformCloudEngineering, GitHubTeamSlugs.PlatformCloudProductionEngineering]
       };
-    } else if (requested_team?.slug === GitHubTeamSlugs.PlatformFrontEndEngineering) {
-      return {
-        createReviewTicket,
-        jiraTeam: JiraTeams.FrontEndEngineering,
-        rootlyScheduleId: RootlyScheduleIds.PlatformFrontEndEngineeringTriager,
-        ignoredGitHubTeamSlugs: [GitHubTeamSlugs.PlatformFrontEndEngineering]
-      };
     } else if (requested_team?.slug === GitHubTeamSlugs.PlatformEngXp) {
       const rootlyScheduleId = issueId.startsWith('PREQ-') && await this.canReplaceAssignee(action, issueId)
         ? RootlyScheduleIds.PlatformEngXpTriager  // Assign only PREQ when previously owned by bots
