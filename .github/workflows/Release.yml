@@ -13,8 +13,7 @@ jobs:
   release:
     runs-on: sonar-xs
     permissions:
-      id-token: write
-      contents: read
+      contents: write
 
     steps:
       - name: Validate release branch
@@ -22,18 +21,11 @@ jobs:
           RELEASE_BRANCH: ${{ inputs.release-branch }}
         run: git check-ref-format "refs/heads/$RELEASE_BRANCH"
 
-      - id: secrets
-        uses: SonarSource/vault-action-wrapper@v3
-        with:
-          secrets: |
-            development/github/token/{REPO_OWNER_NAME_DASH}-release-branch token | RELEASE_TOKEN;
-
       - name: Checkout master
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: master
           fetch-depth: 0 # Full history is needed for git to verify that the push is a fast-forward
-          token: ${{ fromJSON(steps.secrets.outputs.vault).RELEASE_TOKEN }}
 
       - name: Push release branch
         env:
