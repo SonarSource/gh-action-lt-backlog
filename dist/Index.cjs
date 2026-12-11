@@ -26213,10 +26213,14 @@ var CleanupIssues = class extends OctokitAction {
     this.log(`Found ${issues.length} issue(s) to check`);
     let canceled = 0;
     let done = 0;
-    for (const issue2 of issues) {
+    const loadedIssues = await Promise.all(issues.map((x) => this.jira.loadIssue(x.key)));
+    for (const [index, issue2] of issues.entries()) {
+      if (this.skipReleaseLinkedIssue(issue2.key, loadedIssues[index])) {
+        continue;
+      }
       const prs = await this.loadPRs(issue2.key);
       if (!prs) {
-        this.log(`${issue2.key}: Pull request states unavailable, skipping`);
+        this.log(`${issue2.key}: Remote links could not be loaded, skipping`);
       } else if (this.isEmpty(issue2.key, prs) || prs.every((x) => x === "Closed" /* Closed */)) {
         await this.jira.moveIssue(issue2.key, "Cancel Issue", { resolution: { id: "10001" /* WONT_DO */ } });
         canceled += 1;
@@ -26227,20 +26231,12 @@ var CleanupIssues = class extends OctokitAction {
     }
     this.log(`Checked ${issues.length} issue(s): ${canceled} Canceled, ${done} marked as Done`);
   }
-  async skipReleaseLinkedIssue(issueId) {
-    let issue2;
-    try {
-      issue2 = await this.jira.loadIssue(issueId);
-    } catch {
-      this.log(`${issueId}: Issue links could not be loaded, skipping`);
+  skipReleaseLinkedIssue(issueId, issue2) {
+    if (!issue2) {
+      this.log(`${issueId}: Issue could not be loaded, skipping`);
       return true;
     }
-    const links = issue2?.fields?.issuelinks;
-    if (!Array.isArray(links)) {
-      this.log(`${issueId}: Issue links could not be loaded, skipping`);
-      return true;
-    }
-    if (links.some((link) => link.inwardIssue?.key.startsWith("REL-") || link.outwardIssue?.key.startsWith("REL-"))) {
+    if (issue2.fields.issuelinks?.some((x) => x.inwardIssue?.key.startsWith("REL-") || x.outwardIssue?.key.startsWith("REL-"))) {
       this.log(`${issueId}: Linked release ticket, skipping`);
       return true;
     }
@@ -26255,9 +26251,6 @@ var CleanupIssues = class extends OctokitAction {
     }
   }
   async loadPRs(issueId) {
-    if (await this.skipReleaseLinkedIssue(issueId)) {
-      return null;
-    }
     const links = await this.jira.loadIssueRemoteLinks(issueId);
     if (links === null) {
       return null;

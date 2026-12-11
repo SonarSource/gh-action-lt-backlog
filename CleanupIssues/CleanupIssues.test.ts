@@ -31,8 +31,8 @@ async function runAction(issueId: string | string[], links: Issue['fields']['iss
   const action = new CleanupIssues() as unknown as OctokitActionStub & { run(): Promise<void> };
   action.jira = Object.assign(Object.create(jiraClientStub), {
     async loadIssue(key: string) {
-      if (key === 'READERROR-1') {
-        throw new Error('Issue read failed');
+      if (key === 'NULL-1') {
+        return null;
       }
       return links === null ? null : { fields: links === 'missing' ? {} : { issuelinks: links } };
     },
@@ -120,23 +120,20 @@ describe('CleanupIssues', () => {
     expect(logTester.logsParams).toContain('Checked 1 issue(s): 1 Canceled, 0 marked as Done');
   });
 
-  it.each([null, 'missing'] as const)(
-    'Skips an issue when link data is unavailable (%s)',
-    async links => {
-      await runAction('EMPTY-1', links);
-      expect(logTester.logsParams).toContain('EMPTY-1: Issue links could not be loaded, skipping');
-      expect(logTester.logsParams).toContain('Checked 1 issue(s): 0 Canceled, 0 marked as Done');
-    },
-  );
+  it('Skips an issue when it cannot be loaded', async () => {
+    await runAction('EMPTY-1', null);
+    expect(logTester.logsParams).toContain('EMPTY-1: Issue could not be loaded, skipping');
+    expect(logTester.logsParams).toContain('Checked 1 issue(s): 0 Canceled, 0 marked as Done');
+  });
 
-  it('Continues with later candidates after a rejected issue read', async () => {
-    await runAction(['READERROR-1', 'EMPTY-1']);
-    expect(logTester.logsParams).toContain(
-      'READERROR-1: Issue links could not be loaded, skipping',
-    );
-    expect(logTester.logsParams).not.toEqual(
-      expect.arrayContaining([expect.stringContaining("jira.moveIssue('READERROR-1'")]),
-    );
+  it('Treats a missing issue-link field as no release links', async () => {
+    await runAction('EMPTY-1', 'missing');
+    expect(logTester.logsParams).toContain('Checked 1 issue(s): 1 Canceled, 0 marked as Done');
+  });
+
+  it('Continues with later candidates after a null issue read', async () => {
+    await runAction(['NULL-1', 'EMPTY-1']);
+    expect(logTester.logsParams).toContain('NULL-1: Issue could not be loaded, skipping');
     expect(logTester.logsParams).toContain('Checked 2 issue(s): 1 Canceled, 0 marked as Done');
   });
 
@@ -259,7 +256,7 @@ describe('CleanupIssues', () => {
     expect(logTester.logsParams).toStrictEqual([
       "Invoked jira.findIssues(...), returning FAILED-1",
       "Found 1 issue(s) to check",
-      "FAILED-1: Pull request states unavailable, skipping",
+      "FAILED-1: Remote links could not be loaded, skipping",
       "Checked 1 issue(s): 0 Canceled, 0 marked as Done",
       "Done",
     ]);

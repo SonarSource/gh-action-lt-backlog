@@ -4,7 +4,7 @@ Cleanup stale Jira issues created by automation for PRs that were closed or merg
 
 The action searches the given Jira project for unresolved issues created by `Jira Tech User GitHub`. If the issue has all PRs closed or merged, it moves the Jira issue.
 
-Issues linked to a `REL` ticket are ignored, for every link type and direction. If issue links cannot be loaded, the issue is skipped.
+Issues linked to a `REL` ticket are ignored.
 
 Issues with weblinks to another repositories are ignored. Issues without any weblinks are canceled.
 
