@@ -41,6 +41,17 @@ export const jiraClientStub = {
       case 'FIXVER-1': return { key: 'FIXVER-1', fields: { project: { key: 'FIXVER' }, issuetype: { name: 'Feature' }, fixVersions: [] } };
       case 'FIXVER-2': return { key: 'FIXVER-2', fields: { project: { key: 'FIXVER' }, issuetype: { name: 'Feature' }, fixVersions: [{ name: '1.42' }, { name: '1.41.1' }] } };
       case 'NOFIXV-1': return { key: 'NOFIXV-1', fields: { project: { key: 'NOFIXV' }, issuetype: { name: 'Feature' }, fixVersions: [] } };
+      case 'RELLINKED-1': return { key: issueId, fields: { issuelinks: [{ inwardIssue: { key: 'REL-5256' } }] } };
+      case 'OTHERLINKED-1': return { key: issueId, fields: { issuelinks: [{ outwardIssue: { key: 'GHA-42' } }] } };
+      case 'CLOSEDCLOSED-1':
+      case 'CLOSEDOPENED-1':
+      case 'CLOSEDMERGED-1':
+      case 'CLOSEDMISSED-1':
+      case 'MERGEDMERGED-1':
+      case 'MERGEDOPENED-1':
+      case 'IRRELEVANT-1':
+      case 'EMPTY-1':
+      case 'FAILED-1': return { key: issueId, fields: {} };
       case 'FAKE-1234': return null;
       default: throw new Error(`Scaffolding did not expect ${issueId}`);
     }
@@ -153,6 +164,7 @@ export const jiraClientStub = {
       case 'CLOSEDMISSED-1': return [create('https://github.com/test-owner/test-repo/pull/100'), create('https://github.com/test-owner/test-repo/pull/0')];
       case 'MERGEDMERGED-1': return [create('https://github.com/test-owner/test-repo/pull/301'), create('https://github.com/test-owner/test-repo/pull/302')];
       case 'MERGEDOPENED-1': return [create('https://github.com/test-owner/test-repo/pull/301'), create('https://github.com/test-owner/test-repo/pull/201')];
+      case 'OTHERLINKED-1':
       case 'EMPTY-1': return [];
       case 'FAILED-1': return null; // Jira request failed
       case 'IRRELEVANT-1':

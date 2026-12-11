@@ -20,7 +20,7 @@
 
 import { OctokitAction } from '../lib/OctokitAction.js';
 import { JIRA_TECH_USER_GITHUB_ACCOUNT_ID } from '../lib/Constants.js';
-import { Resolution } from '../lib/JiraClient.js';
+import { Resolution, type Issue } from '../lib/JiraClient.js';
 
 enum PullRequestState {
   Unknown = 'Unknown',
@@ -39,6 +39,9 @@ export class CleanupIssues extends OctokitAction {
     let canceled = 0;
     let done = 0;
     for (const issue of issues) {
+      if (this.skipReleaseLinkedIssue(await this.jira.loadIssue(issue.key))) {
+        continue;
+      }
       const prs = await this.loadPRs(issue.key);
       if(!prs){
         this.log(`${issue.key}: Remote links could not be loaded, skipping`);
@@ -51,6 +54,15 @@ export class CleanupIssues extends OctokitAction {
       }
     }
     this.log(`Checked ${issues.length} issue(s): ${canceled} Canceled, ${done} marked as Done`);
+  }
+
+  private skipReleaseLinkedIssue(issue: Issue | null): boolean {
+    if (issue?.fields.issuelinks?.some(x => x.inwardIssue?.key.startsWith('REL-') || x.outwardIssue?.key.startsWith('REL-'))) {
+      this.log(`${issue.key}: Linked release ticket, skipping`);
+      return true;
+    } else {
+      return !issue;
+    }
   }
 
   private isEmpty(issueId: string, prs: PullRequestState[]): boolean {

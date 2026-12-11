@@ -26214,6 +26214,9 @@ var CleanupIssues = class extends OctokitAction {
     let canceled = 0;
     let done = 0;
     for (const issue2 of issues) {
+      if (this.skipReleaseLinkedIssue(await this.jira.loadIssue(issue2.key))) {
+        continue;
+      }
       const prs = await this.loadPRs(issue2.key);
       if (!prs) {
         this.log(`${issue2.key}: Remote links could not be loaded, skipping`);
@@ -26226,6 +26229,14 @@ var CleanupIssues = class extends OctokitAction {
       }
     }
     this.log(`Checked ${issues.length} issue(s): ${canceled} Canceled, ${done} marked as Done`);
+  }
+  skipReleaseLinkedIssue(issue2) {
+    if (issue2?.fields.issuelinks?.some((x) => x.inwardIssue?.key.startsWith("REL-") || x.outwardIssue?.key.startsWith("REL-"))) {
+      this.log(`${issue2.key}: Linked release ticket, skipping`);
+      return true;
+    } else {
+      return !issue2;
+    }
   }
   isEmpty(issueId, prs) {
     if (prs.length === 0) {

@@ -73,6 +73,29 @@ describe('CleanupIssues', () => {
     logTester?.afterEach(); // When beforeAll fails, beforeEach is not called, but afterEach is.
   });
 
+  it('Preserves an issue linked to a release ticket', async () => {
+    await runAction('RELLINKED-1');
+    expect(logTester.logsParams).toStrictEqual([
+      "Invoked jira.findIssues(...), returning RELLINKED-1",
+      "Found 1 issue(s) to check",
+      "RELLINKED-1: Linked release ticket, skipping",
+      "Checked 1 issue(s): 0 Canceled, 0 marked as Done",
+      "Done",
+    ]);
+  });
+
+  it('Cancels an issue linked to another project', async () => {
+    await runAction('OTHERLINKED-1');
+    expect(logTester.logsParams).toStrictEqual([
+      "Invoked jira.findIssues(...), returning OTHERLINKED-1",
+      "Found 1 issue(s) to check",
+      "OTHERLINKED-1: No pull request is linked, closing",
+      "Invoked jira.moveIssue('OTHERLINKED-1', 'Cancel Issue', {\"resolution\":{\"id\":\"10001\"}})",
+      "Checked 1 issue(s): 1 Canceled, 0 marked as Done",
+      "Done",
+    ]);
+  });
+
   it('Only closed PRs', async () => {
     await runAction('CLOSEDCLOSED-1');
     expect(logTester.logsParams).toStrictEqual([
