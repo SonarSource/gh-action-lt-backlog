@@ -45,7 +45,7 @@ export function addPullRequestExtensions(pr: components['schemas']['pull-request
       return this.user?.login === "dependabot[bot]";
     },
     isRemediation(): boolean {
-      return (this.user?.login === "sonarqube-agent[bot]" && this.body?.includes("This PR was automatically created by the Remediation Agent's Scheduled backlog remediation feature"))
+      return (this.user?.login === "sonarqube-agent[bot]" && this.body?.includes("This PR was automatically created by the Remediation Agent"))
         || false; // Otherwise the ?. returns undefined
     },
     isBot(): boolean {

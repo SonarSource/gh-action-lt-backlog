@@ -24513,7 +24513,7 @@ function addPullRequestExtensions(pr) {
       return this.user?.login === "dependabot[bot]";
     },
     isRemediation() {
-      return this.user?.login === "sonarqube-agent[bot]" && this.body?.includes("This PR was automatically created by the Remediation Agent's Scheduled backlog remediation feature") || false;
+      return this.user?.login === "sonarqube-agent[bot]" && this.body?.includes("This PR was automatically created by the Remediation Agent") || false;
     },
     isBot() {
       return this.user?.type === "Bot";
