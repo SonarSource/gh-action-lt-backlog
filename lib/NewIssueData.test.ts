@@ -35,7 +35,8 @@ function createPullRequest(title: string, body: string | null, repo: string = 'r
     base: { repo: { name: repo } },
     isRenovate(): boolean { return title === 'Renovate PR' },
     isDependabot(): boolean { return title === 'Dependabot PR' },
-    isBot(): boolean { return title === 'Renovate PR' || title === 'Dependabot PR' || title === 'Some Other Bot PR' }
+    isRemediation(): boolean { return title === 'Remediation PR' },
+    isBot(): boolean { return title === 'Renovate PR' || title === 'Dependabot PR' || title === 'Remediation PR' || title === 'Some Other Bot PR' }
   } as unknown as PullRequest;
 }
 
@@ -203,6 +204,29 @@ describe('NewIssueData', () => {
     expected.additionalFields.customfield_10001 = 'normal-and-renovate-evergreen-epics-team';
     expected.additionalFields.labels = ['renovate'];
     expect(await NewIssueData.create(jiraClientStub, createPullRequest('Renovate PR', 'Body'), 'KEY', '', '5002-normal-and-renovate-evergreen-epics-account', '')).toEqual(expected);  // NET-2000 is Evergreen for Renovate
+  });
+
+  it('create parent Evergreen avoid Remediation and Renovate Evergreen for normal PR', async () => {
+    const expected = createExpectedParent('KEY', 'NET-1000', 'Maintenance', 'Body', '5003-remediation-renovate-and-normal-evergreen-epics-account');
+    expected.additionalFields.customfield_10001 = 'remediation-renovate-and-normal-evergreen-epics-team';
+    expect(await NewIssueData.create(jiraClientStub, createPullRequest('Normal PR', 'Body'), 'KEY', '', '5003-remediation-renovate-and-normal-evergreen-epics-account', '')).toEqual(expected);  // NET-1000 is Evergreen, should avoid Remediation epic NET-3000 and Renovate epic NET-2000
+  });
+
+  it('create parent Evergreen avoid Remediation Evergreen for Renovate PR', async () => {
+    const expected = createExpectedParent('KEY', 'NET-2000', 'Maintenance', 'Body', '5003-remediation-renovate-and-normal-evergreen-epics-account');
+    expected.additionalFields.customfield_10001 = 'remediation-renovate-and-normal-evergreen-epics-team';
+    expected.additionalFields.labels = ['renovate'];
+    expect(await NewIssueData.create(jiraClientStub, createPullRequest('Renovate PR', 'Body'), 'KEY', '', '5003-remediation-renovate-and-normal-evergreen-epics-account', '')).toEqual(expected);  // NET-2000 is Evergreen for Renovate
+  });
+
+  it('create parent Evergreen prefer Remediation Evergreen for Remediation PR', async () => {
+    const expected = createExpectedParent('KEY', 'NET-3000', 'Maintenance', 'Body', '5003-remediation-renovate-and-normal-evergreen-epics-account');
+    expected.additionalFields.customfield_10001 = 'remediation-renovate-and-normal-evergreen-epics-team';
+    expect(await NewIssueData.create(jiraClientStub, createPullRequest('Remediation PR', 'Body'), 'KEY', '', '5003-remediation-renovate-and-normal-evergreen-epics-account', '')).toEqual(expected);  // NET-3000 is Evergreen for Remediation
+  });
+
+  it('create parent Evergreen use fallback for Remediation PR', async () => {
+    expect(await NewIssueData.create(jiraClientStub, createPullRequest('Remediation PR', 'Body'), 'KEY', '', '1234-account', '')).toEqual(createExpectedParent('KEY', 'NET-1000', 'Maintenance', 'Body'));  // NET-1000 is Evergreen fallback
   });
 
   it('create parent Evergreen use fallback for Renovate PR', async () => {

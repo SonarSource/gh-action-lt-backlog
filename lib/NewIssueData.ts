@@ -217,8 +217,8 @@ export class NewIssueData {
         return null;
       }
       else {
-        const isRenovatePR = pr.isRenovate();
-        const epic = epics.find(x => /renovate/i.test(x.fields.summary) == isRenovatePR) ?? epics[0];
+        const keyword = this.automationKeyword(pr);
+        const epic = epics.find(x => /renovate|remediation/i.exec(x.fields.summary)?.[0].toLowerCase() === keyword) ?? epics[0];
         console.log(`Found ${epics.length} Evergreen Epic(s), using ${epic.key} ${epic.fields.summary}`);
         return { key: epic.key };
       }
@@ -226,6 +226,16 @@ export class NewIssueData {
       console.log('Team was not found, can not search for parent Evergreen Epic');
       return null;
     }
+  }
+
+  private static automationKeyword(pr: PullRequest): string | undefined { // Keyword of the dedicated Evergreen Epic, or undefined for the regular one
+    if (pr.isRenovate()) {
+      return 'renovate';
+    }
+    if (pr.isRemediation()) {
+      return 'remediation';
+    }
+    return undefined;
   }
 
   private static parseDescription(pr: PullRequest): AtlassianDocument | undefined {
