@@ -217,9 +217,9 @@ export class NewIssueData {
         return null;
       }
       else {
-        const keyword = this.automationKeyword(pr);
-        const epicKeyword = (epic: Issue) => /renovate|remediation/i.exec(epic.fields.summary)?.[0].toLowerCase();
-        const epic = epics.find(x => epicKeyword(x) === keyword)  // Dedicated epic first
+        const botKeyword = this.botKeyword(pr);
+        const epicKeyword = this.getEpicKeyword();
+        const epic = epics.find(x => epicKeyword(x) === botKeyword)  // Dedicated epic first
           ?? epics.find(x => epicKeyword(x) === undefined)         // Then the regular one
           ?? epics[0];
         console.log(`Found ${epics.length} Evergreen Epic(s), using ${epic.key} ${epic.fields.summary}`);
@@ -231,14 +231,18 @@ export class NewIssueData {
     }
   }
 
-  private static automationKeyword(pr: PullRequest): string | undefined { // Keyword of the dedicated Evergreen Epic, or undefined for the regular one
+  private static getEpicKeyword() {
+    return (epic: Issue) => /renovate|remediation/i.exec(epic.fields.summary)?.[0].toLowerCase();
+  }
+
+  private static botKeyword(pr: PullRequest): string | null { // Keyword of the bot for the current pr, or null for the regular one
     if (pr.isRenovate()) {
       return 'renovate';
-    }
-    if (pr.isRemediation()) {
+    } else if (pr.isRemediation()) {
       return 'remediation';
+    } else {
+      return null;
     }
-    return undefined;
   }
 
   private static parseDescription(pr: PullRequest): AtlassianDocument | undefined {

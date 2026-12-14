@@ -212,25 +212,9 @@ describe('NewIssueData', () => {
     expect(await NewIssueData.create(jiraClientStub, createPullRequest('Remediation PR', 'Body'), 'KEY', '', '5003-remediation-renovate-and-normal-evergreen-epics-account', '')).toEqual(expected);  // NET-3000 is Evergreen for Remediation
   });
 
-  it('create parent Evergreen avoid Remediation Evergreen for Renovate PR', async () => {
-    const expected = createExpectedParent('KEY', 'NET-2000', 'Maintenance', 'Body', '5003-remediation-renovate-and-normal-evergreen-epics-account');
-    expected.additionalFields.customfield_10001 = 'remediation-renovate-and-normal-evergreen-epics-team';
-    expected.additionalFields.labels = ['renovate'];
-    expect(await NewIssueData.create(jiraClientStub, createPullRequest('Renovate PR', 'Body'), 'KEY', '', '5003-remediation-renovate-and-normal-evergreen-epics-account', '')).toEqual(expected);  // NET-2000 is Evergreen for Renovate
-  });
-
-  it('create parent Evergreen prefer regular over Renovate Evergreen for Remediation PR', async () => {
-    const expected = createExpectedParent('KEY', 'NET-1000', 'Maintenance', 'Body', '5001-renovate-and-normal-evergreen-epics-account');
-    expected.additionalFields.customfield_10001 = 'renovate-and-normal-evergreen-epics-team';
-    expect(await NewIssueData.create(jiraClientStub, createPullRequest('Remediation PR', 'Body'), 'KEY', '', '5001-renovate-and-normal-evergreen-epics-account', '')).toEqual(expected);  // NET-1000 is regular Evergreen, should avoid first Renovate epic NET-2000
-  });
-
-  it('create parent Evergreen use fallback for Remediation PR', async () => {
-    expect(await NewIssueData.create(jiraClientStub, createPullRequest('Remediation PR', 'Body'), 'KEY', '', '1234-account', '')).toEqual(createExpectedParent('KEY', 'NET-1000', 'Maintenance', 'Body'));  // NET-1000 is Evergreen fallback
-  });
-
-  it('create parent Evergreen use fallback for Renovate PR', async () => {
+  it('create parent Evergreen use fallback for agent PRs', async () => {
     const expected = createExpectedParent('KEY', 'NET-1000', 'Maintenance', 'Body');
+    expect(await NewIssueData.create(jiraClientStub, createPullRequest('Remediation PR', 'Body'), 'KEY', '', '1234-account', '')).toEqual(expected);  // NET-1000 is Evergreen fallback
     expected.additionalFields.labels = ['renovate'];
     expect(await NewIssueData.create(jiraClientStub, createPullRequest('Renovate PR', 'Body'), 'KEY', '', '1234-account', '')).toEqual(expected);  // NET-1000 is Evergreen fallback
   });

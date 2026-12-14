@@ -24513,7 +24513,7 @@ function addPullRequestExtensions(pr) {
       return this.user?.login === "dependabot[bot]";
     },
     isRemediation() {
-      return this.user?.login === "sonarqube-agent[bot]" && this.body?.includes("This PR was automatically created by the Remediation Agent") || false;
+      return this.user?.login === "sonarqube-agent[bot]";
     },
     isBot() {
       return this.user?.type === "Bot";
@@ -25318,9 +25318,9 @@ var NewIssueData = class _NewIssueData {
         console.log(`Could not find Evergreen Epic parent for team ${team.name} with ID ${team.id} and Start/Due date in Jira`);
         return null;
       } else {
-        const keyword = this.automationKeyword(pr);
-        const epicKeyword = (epic2) => /renovate|remediation/i.exec(epic2.fields.summary)?.[0].toLowerCase();
-        const epic = epics.find((x) => epicKeyword(x) === keyword) ?? epics.find((x) => epicKeyword(x) === void 0) ?? epics[0];
+        const botKeyword = this.botKeyword(pr);
+        const epicKeyword = this.getEpicKeyword();
+        const epic = epics.find((x) => epicKeyword(x) === botKeyword) ?? epics.find((x) => epicKeyword(x) === void 0) ?? epics[0];
         console.log(`Found ${epics.length} Evergreen Epic(s), using ${epic.key} ${epic.fields.summary}`);
         return { key: epic.key };
       }
@@ -25329,14 +25329,17 @@ var NewIssueData = class _NewIssueData {
       return null;
     }
   }
-  static automationKeyword(pr) {
+  static getEpicKeyword() {
+    return (epic) => /renovate|remediation/i.exec(epic.fields.summary)?.[0].toLowerCase();
+  }
+  static botKeyword(pr) {
     if (pr.isRenovate()) {
       return "renovate";
-    }
-    if (pr.isRemediation()) {
+    } else if (pr.isRemediation()) {
       return "remediation";
+    } else {
+      return null;
     }
-    return void 0;
   }
   static parseDescription(pr) {
     const body = pr.body;
