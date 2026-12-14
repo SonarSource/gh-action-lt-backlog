@@ -33,6 +33,7 @@ function createPullRequest(title: string): PullRequest {
     title,
     isRenovate(): boolean { return false },
     isDependabot(): boolean { return false },
+    isRemediation(): boolean { return false },
     isBot(): boolean { return title === 'Bot PR' }
   } as unknown as PullRequest;
 }

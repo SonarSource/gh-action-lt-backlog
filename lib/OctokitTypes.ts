@@ -26,6 +26,7 @@ export type PullRequest = components['schemas']['pull-request'] & {
   // Declare extensions for the underlaying type. We can't modify the prototype, unfortunately. 
   isRenovate(): boolean;
   isDependabot(): boolean;
+  isRemediation(): boolean;
   isBot(): boolean;
 };
 export type SimpleUser = components["schemas"]["simple-user"];
@@ -42,6 +43,10 @@ export function addPullRequestExtensions(pr: components['schemas']['pull-request
     },
     isDependabot(): boolean {
       return this.user?.login === "dependabot[bot]";
+    },
+    isRemediation(): boolean {
+      return (this.user?.login === "sonarqube-agent[bot]" && this.body?.includes("This PR was automatically created by the Remediation Agent's Scheduled backlog remediation feature"))
+        || false; // Otherwise the ?. returns undefined
     },
     isBot(): boolean {
       return this.user?.type === "Bot";
