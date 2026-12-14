@@ -25319,8 +25319,7 @@ var NewIssueData = class _NewIssueData {
         return null;
       } else {
         const botKeyword = this.botKeyword(pr);
-        const epicKeyword = this.getEpicKeyword();
-        const epic = epics.find((x) => epicKeyword(x) === botKeyword) ?? epics.find((x) => epicKeyword(x) === void 0) ?? epics[0];
+        const epic = epics.find((x) => this.epicKeyword(x) === botKeyword) ?? epics.find((x) => this.epicKeyword(x) === void 0) ?? epics[0];
         console.log(`Found ${epics.length} Evergreen Epic(s), using ${epic.key} ${epic.fields.summary}`);
         return { key: epic.key };
       }
@@ -25329,8 +25328,8 @@ var NewIssueData = class _NewIssueData {
       return null;
     }
   }
-  static getEpicKeyword() {
-    return (epic) => /renovate|remediation/i.exec(epic.fields.summary)?.[0].toLowerCase();
+  static epicKeyword(epic) {
+    return /renovate|remediation/i.exec(epic.fields.summary)?.[0].toLowerCase();
   }
   static botKeyword(pr) {
     if (pr.isRenovate()) {
