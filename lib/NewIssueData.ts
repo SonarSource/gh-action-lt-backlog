@@ -219,7 +219,7 @@ export class NewIssueData {
       else {
         const botKeyword = this.botKeyword(pr);
         const epic = epics.find(x => this.epicKeyword(x) === botKeyword)  // Dedicated epic first
-          ?? epics.find(x => this.epicKeyword(x) === undefined)         // Then the regular one
+          ?? epics.find(x => this.epicKeyword(x) === undefined)           // Then the regular one
           ?? epics[0];
         console.log(`Found ${epics.length} Evergreen Epic(s), using ${epic.key} ${epic.fields.summary}`);
         return { key: epic.key };
