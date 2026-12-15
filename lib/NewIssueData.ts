@@ -217,13 +217,29 @@ export class NewIssueData {
         return null;
       }
       else {
-        const isRenovatePR = pr.isRenovate();
-        const epic = epics.find(x => /renovate/i.test(x.fields.summary) == isRenovatePR) ?? epics[0];
+        const botKeyword = this.botKeyword(pr);
+        const epic = epics.find(x => this.epicKeyword(x) === botKeyword)  // Dedicated epic first
+          ?? epics.find(x => this.epicKeyword(x) === undefined)           // Then the regular one
+          ?? epics[0];
         console.log(`Found ${epics.length} Evergreen Epic(s), using ${epic.key} ${epic.fields.summary}`);
         return { key: epic.key };
       }
     } else {
       console.log('Team was not found, can not search for parent Evergreen Epic');
+      return null;
+    }
+  }
+
+  private static epicKeyword(epic: Issue) {
+    return /renovate|remediation/i.exec(epic.fields.summary)?.[0].toLowerCase();
+  }
+
+  private static botKeyword(pr: PullRequest): string | null { // Keyword of the bot for the current pr, or null for the regular one
+    if (pr.isRenovate()) {
+      return 'renovate';
+    } else if (pr.isRemediation()) {
+      return 'remediation';
+    } else {
       return null;
     }
   }

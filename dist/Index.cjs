@@ -24512,6 +24512,9 @@ function addPullRequestExtensions(pr) {
     isDependabot() {
       return this.user?.login === "dependabot[bot]";
     },
+    isRemediation() {
+      return this.user?.login === "sonarqube-agent[bot]";
+    },
     isBot() {
       return this.user?.type === "Bot";
     }
@@ -25315,13 +25318,25 @@ var NewIssueData = class _NewIssueData {
         console.log(`Could not find Evergreen Epic parent for team ${team.name} with ID ${team.id} and Start/Due date in Jira`);
         return null;
       } else {
-        const isRenovatePR = pr.isRenovate();
-        const epic = epics.find((x) => /renovate/i.test(x.fields.summary) == isRenovatePR) ?? epics[0];
+        const botKeyword = this.botKeyword(pr);
+        const epic = epics.find((x) => this.epicKeyword(x) === botKeyword) ?? epics.find((x) => this.epicKeyword(x) === void 0) ?? epics[0];
         console.log(`Found ${epics.length} Evergreen Epic(s), using ${epic.key} ${epic.fields.summary}`);
         return { key: epic.key };
       }
     } else {
       console.log("Team was not found, can not search for parent Evergreen Epic");
+      return null;
+    }
+  }
+  static epicKeyword(epic) {
+    return /renovate|remediation/i.exec(epic.fields.summary)?.[0].toLowerCase();
+  }
+  static botKeyword(pr) {
+    if (pr.isRenovate()) {
+      return "renovate";
+    } else if (pr.isRemediation()) {
+      return "remediation";
+    } else {
       return null;
     }
   }
