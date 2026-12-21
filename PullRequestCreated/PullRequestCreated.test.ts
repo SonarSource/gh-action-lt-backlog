@@ -120,6 +120,16 @@ describe('PullRequestCreated', () => {
     expect(action.log).toHaveBeenCalledWith("'DO NOT MERGE' found in the PR title, skipping the action.");
   });
 
+  it('sonar-campaign-step label skips the action', async () => {
+    github.context.payload.pull_request!.number = 50;
+    await runAction('KEY', 'Standalone PR');
+    expect(logTester.logsParams).toStrictEqual([
+      'Loading PR #50',
+      "'sonar-campaign-step' label found on the PR, skipping the action.",
+      'Done'
+    ]);
+  });
+
   it('No PR skips the action', async () => {
     class TestPullRequestCreated extends PullRequestCreated {
       protected async loadPullRequest(pull_number: number): Promise<PullRequest | null> {

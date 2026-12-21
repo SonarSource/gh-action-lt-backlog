@@ -26046,6 +26046,10 @@ var PullRequestCreated = class extends OctokitAction {
     if (pr == null) {
       return;
     }
+    if (pr.labels?.some((x) => x.name === "sonar-campaign-step")) {
+      this.log("'sonar-campaign-step' label found on the PR, skipping the action.");
+      return;
+    }
     let fixedIssues = await this.findFixedIssues(pr);
     if (fixedIssues.length === 0) {
       const issue2 = await this.processNewJiraIssue(pr, inputJiraProject, inputAdditionalFields);
