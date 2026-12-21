@@ -71,6 +71,13 @@ export function createOctokitRestStub(title: string, body?: string | null, login
                 requested_teams: requestedTeams
               }
             };
+          case 50:
+            return {
+              data: {
+                number: 50,
+                labels: [{ name: 'sonar-campaign-step' }]
+              }
+            };
           case 404:
             return null;
           default:
