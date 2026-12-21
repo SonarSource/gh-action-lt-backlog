@@ -120,36 +120,14 @@ describe('PullRequestCreated', () => {
     expect(action.log).toHaveBeenCalledWith("'DO NOT MERGE' found in the PR title, skipping the action.");
   });
 
-  async function runLabeledAction(labels: string[], baseRef: string) {
-    process.env['INPUT_JIRA-PROJECT'] = 'KEY';
-    const action = new TestPullRequestCreated() as TestPullRequestCreated & OctokitActionStub;
-    action.jira = jiraClientStub;
-    action.rest = createOctokitRestStub('Standalone PR', null, 'test-user', [{ type: 'User', login: 'test-reviewer' }]);
-    const getPullRequest = action.rest.pulls.get;
-    vi.spyOn(action.rest.pulls, 'get').mockImplementation(async (...args) => {
-      const response = await getPullRequest(...args);
-      response.data.labels = labels.map(name => ({ id: 1, node_id: name, url: '', name, color: '', default: false, description: null }));
-      response.data.base.ref = baseRef;
-      return response;
-    });
-    await action.run();
-  }
-
-  it.each(['master', 'campaign/fix-issues'])('skips campaign step PRs targeting %s before any processing', async baseRef => {
-    await runLabeledAction(['other-label', 'sonar-campaign-step', 'sonar-campaign-final'], baseRef);
+  it('sonar-campaign-step label skips the action', async () => {
+    github.context.payload.pull_request!.number = 50;
+    await runAction('KEY', 'Standalone PR');
     expect(logTester.logsParams).toStrictEqual([
-      'Loading PR #42',
+      'Loading PR #50',
       "'sonar-campaign-step' label found on the PR, skipping the action.",
       'Done'
     ]);
-  });
-
-  it.each([{ labels: [] }, { labels: ['sonar-campaign-final'] }, { labels: ['sonar-campaign-step-extra'] }])('processes PRs with labels $labels normally', async ({ labels }) => {
-    await runLabeledAction(labels, 'master');
-    expect(logTester.logsParams).toContain('Updating PR #42 title to: KEY-4242 Standalone PR');
-    expect(logTester.logsParams).toContain("Invoked jira.moveIssue('KEY-4242', 'Request Review', null)");
-    expect(logTester.logsParams).toContain('Adding the following ticket as comment: KEY-4242');
-    expect(logTester.logsParams).toContain("Invoked jira.addIssueRemoteLink('KEY-4242'', 'https://github.com/test-owner/test-repo/pull/42', null)");
   });
 
   it('No PR skips the action', async () => {

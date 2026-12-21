@@ -24,6 +24,8 @@ import type { SimpleUser, SimpleTeam } from '../lib/OctokitTypes.js';
 export type StubReviewer = Pick<SimpleUser, 'login' | 'type'>;
 export type StubTeam = Pick<SimpleTeam, 'name' | 'slug'>;
 
+const campaignStepPullRequestNumber = 50;
+
 export function createOctokitRestStub(title: string, body?: string | null, login: string = 'test-user', requestedReviewers: StubReviewer[] = [], requestedTeams: StubTeam[] = []): Api['rest'] {
   return {
     issues: {
@@ -69,6 +71,13 @@ export function createOctokitRestStub(title: string, body?: string | null, login
                 },
                 requested_reviewers: requestedReviewers,
                 requested_teams: requestedTeams
+              }
+            };
+          case campaignStepPullRequestNumber:
+            return {
+              data: {
+                number: 50,
+                labels: [{ name: 'sonar-campaign-step' }]
               }
             };
           case 404:

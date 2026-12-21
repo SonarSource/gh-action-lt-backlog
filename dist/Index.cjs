@@ -26068,7 +26068,7 @@ var PullRequestCreated = class extends OctokitAction {
     if (pr == null) {
       return;
     }
-    if (pr.labels?.some((label) => label.name === "sonar-campaign-step")) {
+    if (pr.labels?.some((x) => x.name === "sonar-campaign-step")) {
       this.log("'sonar-campaign-step' label found on the PR, skipping the action.");
       return;
     }
@@ -26083,20 +26083,17 @@ var PullRequestCreated = class extends OctokitAction {
       await this.updatePullRequestTitle(pr.number, this.cleanupWhitespace(pr.title));
     }
     if (fixedIssues) {
-      await this.processLinkedIssues(pr, fixedIssues);
-    }
-  }
-  async processLinkedIssues(pr, fixedIssues) {
-    if (!pr.isRenovate()) {
-      await this.addLinkedIssuesAsComment(pr, fixedIssues);
-    }
-    for (const issue2 of fixedIssues) {
-      await this.jira.addIssueRemoteLink(issue2, pr.html_url);
-    }
-    if (this.isEngXpSquad) {
-      for (const issue2 of fixedIssues.filter((x) => x.startsWith("BUILD-"))) {
-        await this.addJiraComponent(issue2, this.repo.repo, this.payload.repository?.html_url);
-        await this.addJiraComponent(issue2, this.inputString("team-review-component"));
+      if (!pr.isRenovate()) {
+        await this.addLinkedIssuesAsComment(pr, fixedIssues);
+      }
+      for (const issue2 of fixedIssues) {
+        await this.jira.addIssueRemoteLink(issue2, pr.html_url);
+      }
+      if (this.isEngXpSquad) {
+        for (const issue2 of fixedIssues.filter((x) => x.startsWith("BUILD-"))) {
+          await this.addJiraComponent(issue2, this.repo.repo, this.payload.repository?.html_url);
+          await this.addJiraComponent(issue2, this.inputString("team-review-component"));
+        }
       }
     }
   }
