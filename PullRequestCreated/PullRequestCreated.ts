@@ -46,6 +46,10 @@ export class PullRequestCreated extends OctokitAction {
     if (pr == null) {
       return;
     }
+    if (pr.labels?.some(label => label.name === 'sonar-campaign-step')) {
+      this.log("'sonar-campaign-step' label found on the PR, skipping the action.");
+      return;
+    }
     let fixedIssues = await this.findFixedIssues(pr);
     if (fixedIssues.length === 0) {
       const issue = await this.processNewJiraIssue(pr, inputJiraProject, inputAdditionalFields);
@@ -57,17 +61,21 @@ export class PullRequestCreated extends OctokitAction {
       await this.updatePullRequestTitle(pr.number, this.cleanupWhitespace(pr.title));
     }
     if (fixedIssues) {
-      if (!pr.isRenovate()) { // Renovate already has a comment with issue ID to persist the actual issue
-        await this.addLinkedIssuesAsComment(pr, fixedIssues);
-      }
-      for (const issue of fixedIssues) {
-        await this.jira.addIssueRemoteLink(issue, pr.html_url);
-      }
-      if (this.isEngXpSquad) {
-        for (const issue of fixedIssues.filter(x => x.startsWith('BUILD-'))) {  // BUILD-9328: No component for PREQ tickets
-          await this.addJiraComponent(issue, this.repo.repo, this.payload.repository?.html_url);
-          await this.addJiraComponent(issue, this.inputString('team-review-component'));  // Mainly for PREQ, when set
-        }
+      await this.processLinkedIssues(pr, fixedIssues);
+    }
+  }
+
+  private async processLinkedIssues(pr: PullRequest, fixedIssues: string[]): Promise<void> {
+    if (!pr.isRenovate()) { // Renovate already has a comment with issue ID to persist the actual issue
+      await this.addLinkedIssuesAsComment(pr, fixedIssues);
+    }
+    for (const issue of fixedIssues) {
+      await this.jira.addIssueRemoteLink(issue, pr.html_url);
+    }
+    if (this.isEngXpSquad) {
+      for (const issue of fixedIssues.filter(x => x.startsWith('BUILD-'))) {  // BUILD-9328: No component for PREQ tickets
+        await this.addJiraComponent(issue, this.repo.repo, this.payload.repository?.html_url);
+        await this.addJiraComponent(issue, this.inputString('team-review-component'));  // Mainly for PREQ, when set
       }
     }
   }
