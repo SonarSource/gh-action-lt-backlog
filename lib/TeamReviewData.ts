@@ -57,7 +57,7 @@ export class TeamReviewData {
   }
 
   private static async selectTeam(action: OctokitAction, pr: PullRequest, issueId: string, requested_team: SimpleTeam | undefined | null): Promise<TeamCandidate | null> {
-    const createReviewTicket = !pr.isBot(); // Do not create 2nd Jira issue for bot PRs
+    const createReviewTicket = !pr.isBot() || issueId.startsWith('BUILD-'); // BUILD marks the Eng XP ticket created for a bot PR: not assigned to other teams
     if (requested_team?.slug === GitHubTeamSlugs.PlatformCloudEngineering) {
       return {
         createReviewTicket,

@@ -26003,7 +26003,7 @@ var TeamReviewData = class _TeamReviewData {
     }
   }
   static async selectTeam(action, pr, issueId, requested_team) {
-    const createReviewTicket = !pr.isBot();
+    const createReviewTicket = !pr.isBot() || issueId.startsWith("BUILD-");
     if (requested_team?.slug === GitHubTeamSlugs.PlatformCloudEngineering) {
       return {
         createReviewTicket,

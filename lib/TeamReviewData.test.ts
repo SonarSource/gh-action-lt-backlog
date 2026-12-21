@@ -155,6 +155,15 @@ describe('TeamReviewData', () => {
         .toEqual({ createReviewTicket: true, senderAccountId: '1234-account', assigneeAccountId: 'cloud-engineering-triager', jiraTeam: JiraTeams.CloudProductionEngineering, gitHubTeam });
     });
 
+    it.each([
+      { slug: 'platform-cloud-engineering-squad', jiraTeam: JiraTeams.CloudEngineering },
+      { slug: 'platform-cloud-production-engineering-squad', jiraTeam: JiraTeams.CloudProductionEngineering }
+    ])('non-bot PRs with a BUILD ticket create a review ticket for $slug', async ({ slug, jiraTeam }) => {
+      const gitHubTeam = createSimpleTeam(slug);
+      expect(await TeamReviewData.create(createAction('some-login', '1234-account'), normalPR, 'BUILD-1234', gitHubTeam))
+        .toEqual({ createReviewTicket: true, senderAccountId: '1234-account', assigneeAccountId: 'cloud-engineering-triager', jiraTeam, gitHubTeam });
+    });
+
     it('eng-xp-squad PREQ with human assignee', async () => {
       const gitHubTeam = createSimpleTeam('platform-eng-xp-squad');
       expect(await TeamReviewData.create(createAction('some-login', '1234-account'), normalPR, 'PREQ-4242', gitHubTeam))
@@ -199,6 +208,15 @@ describe('TeamReviewData', () => {
       expect(result).not.toBeNull();
       expect(result!.createReviewTicket).toBe(false);
       expect(result!.assigneeAccountId).toBeOneOf(['cloud-engineering-triager', 'cloud-production-engineering-triager', 'front-end-engineering-triager']);
+    });
+
+    it.each([
+      { slug: 'platform-cloud-engineering-squad', jiraTeam: JiraTeams.CloudEngineering },
+      { slug: 'platform-cloud-production-engineering-squad', jiraTeam: JiraTeams.CloudProductionEngineering }
+    ])('bot PRs on Eng XP repos create a review ticket for $slug instead of assigning their BUILD ticket', async ({ slug, jiraTeam }) => {
+      const gitHubTeam = createSimpleTeam(slug);
+      expect(await TeamReviewData.create(createAction('any-bot[bot]', null), createPullRequest('Bot PR'), 'BUILD-1234', gitHubTeam))
+        .toEqual({ createReviewTicket: true, senderAccountId: null, assigneeAccountId: 'cloud-engineering-triager', jiraTeam, gitHubTeam });
     });
   });
 });
