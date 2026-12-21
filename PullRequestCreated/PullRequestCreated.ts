@@ -46,7 +46,7 @@ export class PullRequestCreated extends OctokitAction {
     if (pr == null) {
       return;
     }
-    if (pr.labels?.some(x => x.name === 'sonar-campaign-step')) {
+    if (pr.labels?.some(x => x.name === 'sonar-campaign-step')) {    // GHA-506 Ignore intermediate steps, ticket is needed only for the final PR
       this.log("'sonar-campaign-step' label found on the PR, skipping the action.");
       return;
     }
