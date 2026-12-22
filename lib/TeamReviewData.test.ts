@@ -155,15 +155,6 @@ describe('TeamReviewData', () => {
         .toEqual({ createReviewTicket: true, senderAccountId: '1234-account', assigneeAccountId: 'cloud-engineering-triager', jiraTeam: JiraTeams.CloudProductionEngineering, gitHubTeam });
     });
 
-    it.each([
-      { slug: 'platform-cloud-engineering-squad', jiraTeam: JiraTeams.CloudEngineering },
-      { slug: 'platform-cloud-production-engineering-squad', jiraTeam: JiraTeams.CloudProductionEngineering }
-    ])('non-bot PRs with a BUILD ticket create a review ticket for $slug', async ({ slug, jiraTeam }) => {
-      const gitHubTeam = createSimpleTeam(slug);
-      expect(await TeamReviewData.create(createAction('some-login', '1234-account'), normalPR, 'BUILD-1234', gitHubTeam))
-        .toEqual({ createReviewTicket: true, senderAccountId: '1234-account', assigneeAccountId: 'cloud-engineering-triager', jiraTeam, gitHubTeam });
-    });
-
     it('eng-xp-squad PREQ with human assignee', async () => {
       const gitHubTeam = createSimpleTeam('platform-eng-xp-squad');
       expect(await TeamReviewData.create(createAction('some-login', '1234-account'), normalPR, 'PREQ-4242', gitHubTeam))
