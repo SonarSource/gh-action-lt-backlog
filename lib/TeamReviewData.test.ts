@@ -200,5 +200,14 @@ describe('TeamReviewData', () => {
       expect(result!.createReviewTicket).toBe(false);
       expect(result!.assigneeAccountId).toBeOneOf(['cloud-engineering-triager', 'cloud-production-engineering-triager', 'front-end-engineering-triager']);
     });
+
+    it.each([
+      { slug: 'platform-cloud-engineering-squad', jiraTeam: JiraTeams.CloudEngineering },
+      { slug: 'platform-cloud-production-engineering-squad', jiraTeam: JiraTeams.CloudProductionEngineering }
+    ])('bot PRs with BUILD ticket create a review ticket for $slug', async ({ slug, jiraTeam }) => {
+      const gitHubTeam = createSimpleTeam(slug);
+      expect(await TeamReviewData.create(createAction('any-bot[bot]', null), createPullRequest('Bot PR'), 'BUILD-1234', gitHubTeam))
+        .toEqual({ createReviewTicket: true, senderAccountId: null, assigneeAccountId: 'cloud-engineering-triager', jiraTeam, gitHubTeam });
+    });
   });
 });
