@@ -213,7 +213,7 @@ describe('TeamReviewData', () => {
     it.each([
       { slug: 'platform-cloud-engineering-squad', jiraTeam: JiraTeams.CloudEngineering },
       { slug: 'platform-cloud-production-engineering-squad', jiraTeam: JiraTeams.CloudProductionEngineering }
-    ])('bot PRs on Eng XP repos create a review ticket for $slug instead of assigning their BUILD ticket', async ({ slug, jiraTeam }) => {
+    ])('bot PRs with BUILD ticket create a review ticket for $slug', async ({ slug, jiraTeam }) => {
       const gitHubTeam = createSimpleTeam(slug);
       expect(await TeamReviewData.create(createAction('any-bot[bot]', null), createPullRequest('Bot PR'), 'BUILD-1234', gitHubTeam))
         .toEqual({ createReviewTicket: true, senderAccountId: null, assigneeAccountId: 'cloud-engineering-triager', jiraTeam, gitHubTeam });
