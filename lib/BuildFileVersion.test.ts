@@ -59,6 +59,14 @@ describe('BuildFileVersion', () => {
       expect(parseGradlePropertiesVersion('  version : 2.38.2-SNAPSHOT  ')).toBe('2.38.2-SNAPSHOT');
     });
 
+    it('whitespace separator', () => {
+      expect(parseGradlePropertiesVersion('version 2.57-SNAPSHOT')).toBe('2.57-SNAPSHOT');
+    });
+
+    it('missing value', () => {
+      expect(parseGradlePropertiesVersion('version \nversion=\n')).toBeNull();
+    });
+
     it('CRLF line endings', () => {
       expect(parseGradlePropertiesVersion('group=org.sonarsource.iac\r\nversion=2.31-SNAPSHOT\r\n')).toBe('2.31-SNAPSHOT');
     });
@@ -107,6 +115,14 @@ describe('BuildFileVersion', () => {
 
     it('unterminated comment', () => {
       expect(parsePomVersion('<project><!-- <version>1.2</version>')).toBeNull();
+    });
+
+    it('ignores markup in CDATA section', () => {
+      expect(parsePomVersion('<project><description><![CDATA[<p>Text</p> <version>0.1</version>]]></description><version>1.2</version></project>')).toBe('1.2');
+    });
+
+    it('unterminated CDATA section', () => {
+      expect(parsePomVersion('<project><description><![CDATA[ <version>1.2</version>')).toBeNull();
     });
   });
 

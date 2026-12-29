@@ -29,9 +29,14 @@ export type BuildFileVersion = {
   version: string;
 };
 
-const GRADLE_VERSION_PATTERN = /^\s*version\s*[=:]\s*(\S+)\s*$/;
+const GRADLE_VERSION_PATTERN = /^\s*version(?:\s*[=:]\s*|\s+)(\S+)\s*$/; // Properties format accepts '=', ':' or whitespace as the separator
 const POM_PROJECT_CHILD_DEPTH = 2; // <project> is depth 1, its direct children are depth 2. <parent><version> is deeper and must be ignored.
 const VERSION_PATTERN = /^\d+(?:\.\d+)*(?:-\S+)?$/;
+// Sections whose content is not markup. They are skipped up to their own terminator, not up to the next '>'.
+const SKIPPED_SECTIONS = [
+  { open: '<!--', close: '-->' },
+  { open: '<![CDATA[', close: ']]>' },
+];
 
 /**
  * Reads the project version from gradle.properties, or from pom.xml when gradle.properties does not exist.
@@ -76,16 +81,16 @@ export function parsePomVersion(content: string): string | null {
   return null;
 }
 
-// Minimal XML tag scanner, enough to find direct children of <project>. It skips comments, processing instructions and declarations.
+// Minimal XML tag scanner, enough to find direct children of <project>. It skips comments, CDATA sections, processing instructions and declarations.
 function* xmlTags(xml: string): Generator<{ tag: string, end: number }> {
   let start = xml.indexOf('<');
   while (start >= 0) {
-    const isComment = xml.startsWith('<!--', start);
-    const end = xml.indexOf(isComment ? '-->' : '>', start);
+    const skipped = SKIPPED_SECTIONS.find(x => xml.startsWith(x.open, start));
+    const end = xml.indexOf(skipped?.close ?? '>', start);
     if (end < 0) {
       return;
     }
-    if (!isComment) {
+    if (!skipped) {
       yield { tag: xml.substring(start + 1, end), end: end + 1 };
     }
     start = xml.indexOf('<', end);

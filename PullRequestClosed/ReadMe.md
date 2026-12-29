@@ -62,7 +62,7 @@ Both files are read from the root of the workspace. The `-SNAPSHOT` suffix is re
 
 When no version matches, the fix version is not set.
 
-This strategy needs the target branch to be checked out before this action runs. The job also needs the `contents: read` permission. When none of the build files exists, the action fails and asks for the checkout step, but it still moves the Jira issues. See the [example](#example-with-autodetect-build-file) below.
+This strategy needs the target branch to be checked out before this action runs. The job also needs the `contents: read` permission. When none of the build files exists, the action fails and asks for the checkout step, but it still moves the Jira issues. When the build file has no numeric project version, for example `${revision}` in `pom.xml`, the action also fails and still moves the Jira issues. See the [example](#example-with-autodetect-build-file) below.
 
 ### `skip-in-validation`
 

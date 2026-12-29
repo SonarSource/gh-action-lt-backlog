@@ -25963,9 +25963,13 @@ var import_node_fs = require("node:fs");
 var import_node_path = require("node:path");
 var GRADLE_PROPERTIES = "gradle.properties";
 var POM_XML = "pom.xml";
-var GRADLE_VERSION_PATTERN = /^\s*version\s*[=:]\s*(\S+)\s*$/;
+var GRADLE_VERSION_PATTERN = /^\s*version(?:\s*[=:]\s*|\s+)(\S+)\s*$/;
 var POM_PROJECT_CHILD_DEPTH = 2;
 var VERSION_PATTERN = /^\d+(?:\.\d+)*(?:-\S+)?$/;
+var SKIPPED_SECTIONS = [
+  { open: "<!--", close: "-->" },
+  { open: "<![CDATA[", close: "]]>" }
+];
 function readBuildFileVersion(directory) {
   const gradleProperties = readOptionalFile((0, import_node_path.join)(directory, GRADLE_PROPERTIES));
   if (gradleProperties !== null) {
@@ -26004,12 +26008,12 @@ function parsePomVersion(content) {
 function* xmlTags(xml) {
   let start = xml.indexOf("<");
   while (start >= 0) {
-    const isComment = xml.startsWith("<!--", start);
-    const end = xml.indexOf(isComment ? "-->" : ">", start);
+    const skipped = SKIPPED_SECTIONS.find((x) => xml.startsWith(x.open, start));
+    const end = xml.indexOf(skipped?.close ?? ">", start);
     if (end < 0) {
       return;
     }
-    if (!isComment) {
+    if (!skipped) {
       yield { tag: xml.substring(start + 1, end), end: end + 1 };
     }
     start = xml.indexOf("<", end);
