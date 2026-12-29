@@ -18,16 +18,21 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PullRequestClosed } from './PullRequestClosed.js';
 import { LogTester } from '../tests/LogTester.js';
 import { jiraClientStub } from '../tests/JiraClientStub.js';
 import { createOctokitRestStub } from '../tests/OctokitRestStub.js';
 import { OctokitActionStub } from '../tests/OctokitActionStub.js';
 
-async function runAction(title: string, merged: boolean, user: string = 'test-user') {
+async function runAction(title: string, merged: boolean, user: string = 'test-user'): Promise<ReturnType<typeof vi.fn>> {
   process.env['INPUT_JIRA-PROJECT'] = 'KEY';
   const action = new PullRequestClosed() as PullRequestClosed & OctokitActionStub;
+  const setFailedCore = vi.fn();
+  (action as unknown as { setFailedCore: (message: string) => void }).setFailedCore = setFailedCore;
   action.jira = jiraClientStub;
   action.rest = createOctokitRestStub(title, null, user);
   action.payload.pull_request = {
@@ -46,6 +51,7 @@ async function runAction(title: string, merged: boolean, user: string = 'test-us
     };
   }
   await action.run();
+  return setFailedCore;
 }
 
 describe('PullRequestClosed', () => {
@@ -223,6 +229,173 @@ describe('PullRequestClosed', () => {
         "NOFIXV: No unreleased versions found",
         "Done",
       ]);
+    });
+
+    it('autodetect-lowest with master and LTA versions', async () => {
+      process.env['INPUT_FIX-VERSION'] = 'autodetect-lowest';
+      await runAction('LTA-1 Title', true);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.moveIssue('LTA-1', 'Merge', null)",
+        "LTA: Found 2 unreleased versions 2.38.2, 2.57, using 2.38.2",
+        "Invoked jira.addFixVersion('LTA-1', '2.38.2')",
+        "Done",
+      ]);
+    });
+
+    it('autodetect-highest with master and LTA versions', async () => {
+      process.env['INPUT_FIX-VERSION'] = 'autodetect-highest';
+      await runAction('LTA-1 Title', true);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.moveIssue('LTA-1', 'Merge', null)",
+        "LTA: Found 2 unreleased versions 2.38.2, 2.57, using 2.57",
+        "Invoked jira.addFixVersion('LTA-1', '2.57')",
+        "Done",
+      ]);
+    });
+
+    it('autodetect-highest project without fix version', async () => {
+      process.env['INPUT_FIX-VERSION'] = 'autodetect-highest';
+      await runAction('NOFIXV-1 Title', true);
+      expect(logTester.logsParams).toStrictEqual([
+        "Loading PR #42",
+        "Invoked jira.moveIssue('NOFIXV-1', 'Merge', null)",
+        "NOFIXV: No unreleased versions found",
+        "Done",
+      ]);
+    });
+
+    describe('autodetect-build-file', () => {
+      const originalWorkspace = process.env['GITHUB_WORKSPACE'];
+      let workspace: string;
+
+      function missingCheckoutMessage(): string {
+        return `Action failed: fix-version autodetect-build-file requires the target branch to be checked out, but neither gradle.properties nor pom.xml was found in ${workspace}. `
+          + 'Add an actions/checkout step with "ref: ${{ github.event.pull_request.base.ref }}" before this action, and grant "contents: read" permission to the job. '
+          + 'See https://github.com/SonarSource/gh-action-lt-backlog/blob/master/PullRequestClosed/ReadMe.md';
+      }
+
+      beforeEach(() => {
+        workspace = mkdtempSync(join(tmpdir(), 'pull-request-closed-'));
+        process.env['GITHUB_WORKSPACE'] = workspace;  // Set explicitly, the original value points to a real checkout when running in GitHub Actions
+        process.env['INPUT_FIX-VERSION'] = 'autodetect-build-file';
+      });
+
+      afterEach(() => {
+        rmSync(workspace, { recursive: true, force: true });
+        if (originalWorkspace === undefined) {
+          delete process.env['GITHUB_WORKSPACE'];
+        } else {
+          process.env['GITHUB_WORKSPACE'] = originalWorkspace;
+        }
+      });
+
+      it('gradle.properties on master', async () => {
+        writeFileSync(join(workspace, 'gradle.properties'), 'group=org.sonarsource.text\nversion=2.57-SNAPSHOT\n');
+        const setFailedCore = await runAction('LTA-1 Title', true);
+        expect(setFailedCore).not.toHaveBeenCalled();
+        expect(logTester.logsParams).toStrictEqual([
+          "Using build version 2.57-SNAPSHOT from gradle.properties",
+          "Loading PR #42",
+          "Invoked jira.moveIssue('LTA-1', 'Merge', null)",
+          "LTA: Found 2 unreleased versions 2.38.2, 2.57, using 2.57",
+          "Invoked jira.addFixVersion('LTA-1', '2.57')",
+          "Done",
+        ]);
+      });
+
+      it('pom.xml on LTA branch', async () => {
+        writeFileSync(join(workspace, 'pom.xml'), '<project><parent><version>88.0.0.3367</version></parent><version>2.38.2-SNAPSHOT</version></project>');
+        const setFailedCore = await runAction('LTA-1 Title', true);
+        expect(setFailedCore).not.toHaveBeenCalled();
+        expect(logTester.logsParams).toStrictEqual([
+          "Using build version 2.38.2-SNAPSHOT from pom.xml",
+          "Loading PR #42",
+          "Invoked jira.moveIssue('LTA-1', 'Merge', null)",
+          "LTA: Found 2 unreleased versions 2.38.2, 2.57, using 2.38.2",
+          "Invoked jira.addFixVersion('LTA-1', '2.38.2')",
+          "Done",
+        ]);
+      });
+
+      it('no matching Jira version', async () => {
+        writeFileSync(join(workspace, 'gradle.properties'), 'version=2.56-SNAPSHOT\n');
+        const setFailedCore = await runAction('LTA-1 Title', true);
+        expect(setFailedCore).not.toHaveBeenCalled();
+        expect(logTester.logsParams).toStrictEqual([
+          "Using build version 2.56-SNAPSHOT from gradle.properties",
+          "Loading PR #42",
+          "Invoked jira.moveIssue('LTA-1', 'Merge', null)",
+          "LTA: Found 2 unreleased versions 2.38.2, 2.57, none of them matches build version 2.56-SNAPSHOT",
+          "Done",
+        ]);
+      });
+
+      it('missing checkout fails, but still moves the issue', async () => {
+        const setFailedCore = await runAction('LTA-1 Title', true);
+        expect(setFailedCore).toHaveBeenCalledExactlyOnceWith(missingCheckoutMessage());
+        expect(logTester.logsParams).toStrictEqual([
+          "Loading PR #42",
+          "Invoked jira.moveIssue('LTA-1', 'Merge', null)",
+          "Done",
+        ]);
+      });
+
+      it('missing checkout fails, but still closes the issue with skip-in-validation', async () => {
+        process.env['INPUT_SKIP-IN-VALIDATION'] = 'true';
+        const setFailedCore = await runAction('LTA-1 Title', true);
+        expect(setFailedCore).toHaveBeenCalledExactlyOnceWith(missingCheckoutMessage());
+        expect(logTester.logsParams).toStrictEqual([
+          "Loading PR #42",
+          "Invoked jira.moveIssue('LTA-1', 'Merge', null)",
+          "Invoked jira.moveIssue('LTA-1', 'Close as Done', null)",
+          "Done",
+        ]);
+      });
+
+      it('missing checkout fails even when the issue already has a fix version', async () => {
+        const setFailedCore = await runAction('FIXVER-2 Title', true);
+        expect(setFailedCore).toHaveBeenCalledExactlyOnceWith(missingCheckoutMessage());
+        expect(logTester.logsParams).toStrictEqual([
+          "Loading PR #42",
+          "Invoked jira.moveIssue('FIXVER-2', 'Merge', null)",
+          "FIXVER-2: Fix version is already set 1.42, 1.41.1, skipping",
+          "Done",
+        ]);
+      });
+
+      it('build file without version fails', async () => {
+        writeFileSync(join(workspace, 'gradle.properties'), 'org.gradle.parallel=true\n');
+        const setFailedCore = await runAction('LTA-1 Title', true);
+        expect(setFailedCore).toHaveBeenCalledExactlyOnceWith('Action failed: fix-version autodetect-build-file could not read the build version: Could not find the project version in gradle.properties');
+        expect(logTester.logsParams).toStrictEqual([
+          "Loading PR #42",
+          "Invoked jira.moveIssue('LTA-1', 'Merge', null)",
+          "Done",
+        ]);
+      });
+
+      it('unmerged PR does not need checkout', async () => {
+        const setFailedCore = await runAction('KEY-1234 Title', false);
+        expect(setFailedCore).not.toHaveBeenCalled();
+        expect(logTester.logsParams).toStrictEqual([
+          "Loading PR #42",
+          "Skipping issue cancellation for creator Creator of KEY-1234",
+          "Done",
+        ]);
+      });
+
+      it('is-eng-xp-squad does not need checkout', async () => {
+        process.env['INPUT_IS-ENG-XP-SQUAD'] = 'true';
+        const setFailedCore = await runAction('KEY-1234 Title', true, 'dependabot[bot]');
+        expect(setFailedCore).not.toHaveBeenCalled();
+        expect(logTester.logsParams).toStrictEqual([
+          "Loading PR #42",
+          "Invoked jira.moveIssue('KEY-1234', 'Resolve issue', {\"resolution\":{\"id\":\"10000\"}})",
+          "Done",
+        ]);
+      });
     });
   });
 });

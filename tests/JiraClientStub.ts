@@ -41,6 +41,7 @@ export const jiraClientStub = {
       case 'FIXVER-1': return { key: 'FIXVER-1', fields: { project: { key: 'FIXVER' }, issuetype: { name: 'Feature' }, fixVersions: [] } };
       case 'FIXVER-2': return { key: 'FIXVER-2', fields: { project: { key: 'FIXVER' }, issuetype: { name: 'Feature' }, fixVersions: [{ name: '1.42' }, { name: '1.41.1' }] } };
       case 'NOFIXV-1': return { key: 'NOFIXV-1', fields: { project: { key: 'NOFIXV' }, issuetype: { name: 'Feature' }, fixVersions: [] } };
+      case 'LTA-1': return { key: 'LTA-1', fields: { project: { key: 'LTA' }, issuetype: { name: 'Feature' }, fixVersions: [] } };
       case 'RELLINKED-1': return { key: issueId, fields: { issuelinks: [{ inwardIssue: { key: 'REL-5256' } }] } };
       case 'OTHERLINKED-1': return { key: issueId, fields: { issuelinks: [{ outwardIssue: { key: 'GHA-42' } }] } };
       case 'CLOSEDCLOSED-1':
@@ -143,6 +144,10 @@ export const jiraClientStub = {
     switch (projectKey) {
       case 'FIXVER': return [{ id: '1', name: '10.23', released: false, archived: false }];
       case 'NOFIXV': return [];
+      case 'LTA': return [ // Master and LTA backport versions, LTA was created last
+        { id: '1', name: '2.57', released: false, archived: false },
+        { id: '2', name: '2.56', released: true, archived: false },
+        { id: '3', name: '2.38.2', released: false, archived: false }];
       default: throw new Error(`Scaffolding did not expect projectKey ${projectKey}`);
     }
   },

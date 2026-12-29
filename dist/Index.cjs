@@ -25897,16 +25897,48 @@ var PullRequestAction = class extends OctokitAction {
 };
 
 // lib/FixVersionResolver.ts
-async function findLowestUnreleasedFixVersion(jira, projectKey) {
+var SNAPSHOT_SUFFIX = /-SNAPSHOT$/i;
+var RELEASE_LINE_LENGTH = 2;
+function findLowestUnreleasedFixVersion(jira, projectKey) {
+  return selectUnreleasedVersion(jira, projectKey, (unreleased) => unreleased[0]);
+}
+function findHighestUnreleasedFixVersion(jira, projectKey) {
+  return selectUnreleasedVersion(jira, projectKey, (unreleased) => unreleased.at(-1));
+}
+function findBuildVersionFixVersion(jira, projectKey, buildVersion) {
+  const target = buildVersion.replace(SNAPSHOT_SUFFIX, "");
+  return selectUnreleasedVersion(
+    jira,
+    projectKey,
+    (unreleased) => unreleased.find((x) => isSameReleaseLine(x, target) && compareVersionNames(x, target) >= 0),
+    `build version ${buildVersion}`
+  );
+}
+async function selectUnreleasedVersion(jira, projectKey, select, criteria = "") {
   const allVersions = await jira.findProjectVersions(projectKey);
-  const unreleased = allVersions.filter((x) => !x.released && !x.archived).toSorted((left, right) => compareVersionNames(left.name, right.name));
+  const unreleased = allVersions.filter((x) => !x.released && !x.archived).map((x) => x.name).toSorted(compareVersionNames);
   if (unreleased.length === 0) {
     console.log(`${projectKey}: No unreleased versions found`);
     return null;
-  } else {
-    console.log(`${projectKey}: Found ${unreleased.length} unreleased versions ${unreleased.map((x) => x.name).join(", ")}, using ${unreleased[0].name}`);
-    return unreleased[0].name;
   }
+  const found = `${projectKey}: Found ${unreleased.length} unreleased versions ${unreleased.join(", ")}`;
+  const selected = select(unreleased);
+  if (selected === void 0) {
+    console.log(`${found}, none of them matches ${criteria}`);
+    return null;
+  }
+  console.log(`${found}, using ${selected}`);
+  return selected;
+}
+function isSameReleaseLine(leftName, rightName) {
+  const left = parseVersion(leftName).numbers;
+  const right = parseVersion(rightName).numbers;
+  for (let i = 0; i < RELEASE_LINE_LENGTH; i++) {
+    if ((left[i] ?? 0) !== (right[i] ?? 0)) {
+      return false;
+    }
+  }
+  return true;
 }
 function compareVersionNames(leftName, rightName) {
   const left = parseVersion(leftName);
@@ -25926,8 +25958,102 @@ function parseVersion(name) {
   return { numbers: numbers.split(".").map((x) => Number.parseInt(x, 10) || 0), suffix };
 }
 
+// lib/BuildFileVersion.ts
+var import_node_fs = require("node:fs");
+var import_node_path = require("node:path");
+var GRADLE_PROPERTIES = "gradle.properties";
+var POM_XML = "pom.xml";
+var GRADLE_VERSION_PATTERN = /^\s*version\s*[=:]\s*(\S+)\s*$/;
+var POM_PROJECT_CHILD_DEPTH = 2;
+var VERSION_PATTERN = /^\d+(?:\.\d+)*(?:-\S+)?$/;
+function readBuildFileVersion(directory) {
+  const gradleProperties = readOptionalFile((0, import_node_path.join)(directory, GRADLE_PROPERTIES));
+  if (gradleProperties !== null) {
+    return validateVersion(GRADLE_PROPERTIES, parseGradlePropertiesVersion(gradleProperties));
+  }
+  const pom = readOptionalFile((0, import_node_path.join)(directory, POM_XML));
+  if (pom !== null) {
+    return validateVersion(POM_XML, parsePomVersion(pom));
+  }
+  return null;
+}
+function parseGradlePropertiesVersion(content) {
+  let version = null;
+  for (const line of content.split(/\r?\n/)) {
+    const match = GRADLE_VERSION_PATTERN.exec(line);
+    if (match) {
+      version = match[1];
+    }
+  }
+  return version;
+}
+function parsePomVersion(content) {
+  let depth = 0;
+  for (const { tag, end } of xmlTags(content)) {
+    if (tag.startsWith("/")) {
+      depth--;
+    } else if (isOpeningTag(tag)) {
+      depth++;
+      if (depth === POM_PROJECT_CHILD_DEPTH && tag.trim() === "version") {
+        return readElementText(content, end);
+      }
+    }
+  }
+  return null;
+}
+function* xmlTags(xml) {
+  let start = xml.indexOf("<");
+  while (start >= 0) {
+    const isComment = xml.startsWith("<!--", start);
+    const end = xml.indexOf(isComment ? "-->" : ">", start);
+    if (end < 0) {
+      return;
+    }
+    if (!isComment) {
+      yield { tag: xml.substring(start + 1, end), end: end + 1 };
+    }
+    start = xml.indexOf("<", end);
+  }
+}
+function isOpeningTag(tag) {
+  return !tag.startsWith("?") && !tag.startsWith("!") && !tag.endsWith("/");
+}
+function readElementText(xml, start) {
+  const end = xml.indexOf("<", start);
+  return end < 0 ? null : xml.substring(start, end).trim();
+}
+function validateVersion(fileName, version) {
+  if (version === null) {
+    throw new Error(`Could not find the project version in ${fileName}`);
+  }
+  if (!VERSION_PATTERN.test(version)) {
+    throw new Error(`Unsupported project version '${version}' in ${fileName}. Expected a numeric version like 1.2 or 1.2.3-SNAPSHOT`);
+  }
+  return { fileName, version };
+}
+function readOptionalFile(path) {
+  try {
+    return (0, import_node_fs.readFileSync)(path, "utf8");
+  } catch (error2) {
+    if (error2.code === "ENOENT") {
+      return null;
+    }
+    throw error2;
+  }
+}
+
 // PullRequestClosed/PullRequestClosed.ts
+var AUTODETECT_LOWEST = "autodetect-lowest";
+var AUTODETECT_HIGHEST = "autodetect-highest";
+var AUTODETECT_BUILD_FILE = "autodetect-build-file";
 var PullRequestClosed = class extends PullRequestAction {
+  buildVersion = null;
+  async execute() {
+    if (this.payload.pull_request?.merged && !this.isEngXpSquad && this.fixVersionInput() === AUTODETECT_BUILD_FILE) {
+      this.buildVersion = this.loadBuildVersion();
+    }
+    await super.execute();
+  }
   async processJiraIssue(pr, issueId) {
     if (this.isEngXpSquad) {
       if (pr.isBot()) {
@@ -25949,7 +26075,7 @@ var PullRequestClosed = class extends PullRequestAction {
     }
   }
   async addFixVersion(issueId) {
-    const fixVersion = this.inputString("fix-version").trim();
+    const fixVersion = this.fixVersionInput();
     if (fixVersion === "") {
       return;
     }
@@ -25959,11 +26085,40 @@ var PullRequestClosed = class extends PullRequestAction {
     } else if (issue2.fields.fixVersions.length > 0) {
       this.log(`${issueId}: Fix version is already set ${issue2.fields.fixVersions.map((x) => x.name).join(", ")}, skipping`);
     } else {
-      const newFixVersion = fixVersion === "autodetect-lowest" ? await findLowestUnreleasedFixVersion(this.jira, this.projectKeyFromIssueId(issueId)) : fixVersion;
+      const newFixVersion = await this.resolveFixVersion(fixVersion, this.projectKeyFromIssueId(issueId));
       if (newFixVersion) {
         await this.jira.addFixVersion(issueId, newFixVersion);
       }
     }
+  }
+  resolveFixVersion(fixVersion, projectKey) {
+    switch (fixVersion) {
+      case AUTODETECT_LOWEST:
+        return findLowestUnreleasedFixVersion(this.jira, projectKey);
+      case AUTODETECT_HIGHEST:
+        return findHighestUnreleasedFixVersion(this.jira, projectKey);
+      case AUTODETECT_BUILD_FILE:
+        return this.buildVersion ? findBuildVersionFixVersion(this.jira, projectKey, this.buildVersion) : Promise.resolve(null);
+      default:
+        return Promise.resolve(fixVersion);
+    }
+  }
+  loadBuildVersion() {
+    const directory = process.env["GITHUB_WORKSPACE"] || process.cwd();
+    try {
+      const buildFile = readBuildFileVersion(directory);
+      if (buildFile) {
+        this.log(`Using build version ${buildFile.version} from ${buildFile.fileName}`);
+        return buildFile.version;
+      }
+      this.setFailed(`fix-version ${AUTODETECT_BUILD_FILE} requires the target branch to be checked out, but neither ${GRADLE_PROPERTIES} nor ${POM_XML} was found in ${directory}. Add an actions/checkout step with "ref: \${{ github.event.pull_request.base.ref }}" before this action, and grant "contents: read" permission to the job. See https://github.com/SonarSource/gh-action-lt-backlog/blob/master/PullRequestClosed/ReadMe.md`);
+    } catch (error2) {
+      this.setFailed(`fix-version ${AUTODETECT_BUILD_FILE} could not read the build version: ${error2.message}`);
+    }
+    return null;
+  }
+  fixVersionInput() {
+    return this.inputString("fix-version").trim();
   }
   async processClose(issueId) {
     const issue2 = await this.jira.loadIssue(issueId);
