@@ -15,7 +15,7 @@ inputs:
     required: false
     default: 'false'
   fix-version:
-    description: 'Jira fix version name assigned to issues without fix version set'
+    description: 'Jira fix version name assigned to issues without fix version set, or one of: autodetect-lowest, autodetect-highest, autodetect-build-file'
     required: false
     default: ''
   skip-in-validation:

@@ -20,17 +20,56 @@
 
 import { JiraClient } from './JiraClient.js';
 
-export async function findLowestUnreleasedFixVersion(jira: JiraClient, projectKey: string): Promise<string | null> {
-  const allVersions = await jira.findProjectVersions(projectKey);
-  const unreleased = allVersions.filter(x => !x.released && !x.archived).toSorted((left, right) => compareVersionNames(left.name, right.name));
+const SNAPSHOT_SUFFIX = /-SNAPSHOT$/i;
+const RELEASE_LINE_LENGTH = 2; // major.minor
 
+export function findLowestUnreleasedFixVersion(jira: JiraClient, projectKey: string): Promise<string | null> {
+  return selectUnreleasedVersion(jira, projectKey, unreleased => unreleased[0]);
+}
+
+export function findHighestUnreleasedFixVersion(jira: JiraClient, projectKey: string): Promise<string | null> {
+  return selectUnreleasedVersion(jira, projectKey, unreleased => unreleased.at(-1));
+}
+
+/**
+ * Finds the lowest unreleased version that is not lower than the build version and belongs to the same major.minor release line.
+ * Build version 2.57-SNAPSHOT matches 2.57. Build version 2.55-SNAPSHOT matches 2.55.1 when 2.55 is already released.
+ */
+export function findBuildVersionFixVersion(jira: JiraClient, projectKey: string, buildVersion: string): Promise<string | null> {
+  const target = buildVersion.replace(SNAPSHOT_SUFFIX, '');
+  return selectUnreleasedVersion(
+    jira,
+    projectKey,
+    unreleased => unreleased.find(x => isSameReleaseLine(x, target) && compareVersionNames(x, target) >= 0),
+    `build version ${buildVersion}`);
+}
+
+async function selectUnreleasedVersion(jira: JiraClient, projectKey: string, select: (sortedUnreleased: string[]) => string | undefined, criteria: string = ''): Promise<string | null> {
+  const allVersions = await jira.findProjectVersions(projectKey);
+  const unreleased = allVersions.filter(x => !x.released && !x.archived).map(x => x.name).toSorted(compareVersionNames);
   if (unreleased.length === 0) {
     console.log(`${projectKey}: No unreleased versions found`);
     return null;
-  } else {
-    console.log(`${projectKey}: Found ${unreleased.length} unreleased versions ${unreleased.map(x => x.name).join(', ')}, using ${unreleased[0].name}`);
-    return unreleased[0].name;
   }
+  const found = `${projectKey}: Found ${unreleased.length} unreleased versions ${unreleased.join(', ')}`;
+  const selected = select(unreleased);
+  if (selected === undefined) {
+    console.log(`${found}, none of them matches ${criteria}`);
+    return null;
+  }
+  console.log(`${found}, using ${selected}`);
+  return selected;
+}
+
+function isSameReleaseLine(leftName: string, rightName: string): boolean {
+  const left = parseVersion(leftName).numbers;
+  const right = parseVersion(rightName).numbers;
+  for (let i = 0; i < RELEASE_LINE_LENGTH; i++) {
+    if ((left[i] ?? 0) !== (right[i] ?? 0)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function compareVersionNames(leftName: string, rightName: string): number {
