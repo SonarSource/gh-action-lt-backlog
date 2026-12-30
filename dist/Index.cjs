@@ -25963,7 +25963,7 @@ var import_node_fs = require("node:fs");
 var import_node_path = require("node:path");
 var GRADLE_PROPERTIES = "gradle.properties";
 var POM_XML = "pom.xml";
-var GRADLE_VERSION_PATTERN = /^\s*version(?:\s*[=:]\s*|\s+)(\S+)\s*$/;
+var GRADLE_VERSION_PATTERN = /^\s*version(?:\s*[=:]\s*|\s+)([^\s=:]\S*)\s*$/;
 var POM_PROJECT_CHILD_DEPTH = 2;
 var VERSION_PATTERN = /^\d+(?:\.\d+)*(?:-\S+)?$/;
 var SKIPPED_SECTIONS = [

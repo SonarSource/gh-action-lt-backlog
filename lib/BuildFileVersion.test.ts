@@ -64,7 +64,11 @@ describe('BuildFileVersion', () => {
     });
 
     it('missing value', () => {
-      expect(parseGradlePropertiesVersion('version \nversion=\n')).toBeNull();
+      expect(parseGradlePropertiesVersion('version \nversion=\nversion =\nversion :\nversion = \n')).toBeNull();
+    });
+
+    it('missing value does not override previous version', () => {
+      expect(parseGradlePropertiesVersion('version=1.0\nversion =\nversion :')).toBe('1.0');
     });
 
     it('CRLF line endings', () => {

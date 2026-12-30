@@ -29,7 +29,8 @@ export type BuildFileVersion = {
   version: string;
 };
 
-const GRADLE_VERSION_PATTERN = /^\s*version(?:\s*[=:]\s*|\s+)(\S+)\s*$/; // Properties format accepts '=', ':' or whitespace as the separator
+// Properties format accepts '=', ':' or whitespace as the separator. The value must not start with a separator, so 'version =' without a value does not capture '='.
+const GRADLE_VERSION_PATTERN = /^\s*version(?:\s*[=:]\s*|\s+)([^\s=:]\S*)\s*$/;
 const POM_PROJECT_CHILD_DEPTH = 2; // <project> is depth 1, its direct children are depth 2. <parent><version> is deeper and must be ignored.
 const VERSION_PATTERN = /^\d+(?:\.\d+)*(?:-\S+)?$/;
 // Sections whose content is not markup. They are skipped up to their own terminator, not up to the next '>'.
